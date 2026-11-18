@@ -158,12 +158,11 @@ features will be discussed in more detail in later sections.
   so RPCs may not complete in the same order they were initiated.
 
 * Flow control in Homa is driven from receivers, not senders. Short messages
-  are *unscheduled*: they may be transmitted in their entirety by senders
-  without any flow control. Longer messages are *scheduled*: the sender
-  notifies the receiver of the message's existence, then the receiver
-  controls the transmission of the message by sending *grants*. Scheduled
-  messages pay an extra 1 RTT of latency before transmission of data can
-  begin.
+  may be transmitted in their entirety by senders without any flow control.
+  Longer messages are divided into an initial *unscheduled* portion followed
+  by a *scheduled* portion. The unscheduled portion of the message may be
+  transmitted unilaterally by the sender, but the receiver
+  controls the transmission of the scheduled portion by sending *grants*.
 
 * Homa prioritizes shorter messages over longer ones. Specifically, it
   attempts to approximate SRPT (Shortest Remaining Processing Time first),
@@ -235,7 +234,7 @@ client and server.
 **Incoming:**
 : Number of bytes of data in a message that have been authorized to be
   transmitted but have not yet been received. Data is authorized if it is
-  within an unscheduled message or if the receiver has
+  within the unscheduled portion of a message or if the receiver has
   transmitted a `GRANT` packet for it. Data is considered "incoming"
   even if the sender has not yet received the grant and/or the data has
   not yet been transmitted.
@@ -274,7 +273,9 @@ always even and increase sequentially in order of creation on the
 client.
 
 **Scheduled Data:**
-: Data that is transmitted in response to grant packets from the receiver.
+: The remainder of a message after the unscheduled data. Transmission
+  of scheduled data is controlled by the receiver issuing
+  grant packets.
 
 **Server:**
 : An entity that receives a Homa request and sends the corresponding
@@ -299,8 +300,9 @@ to the entities transmitted on the wire, not TSO frames.
   fabric. Individual hosts connect to TORs.
 
 **Unscheduled Data:**
-: Data that is sent unilaterally, without requiring the permission of
-  the receiver.
+: The initial portion of a message, which may be transmitted
+  unilaterally by the sending without waiting for permission
+  from the receiver.
 
 # Packet Formats
 
@@ -363,7 +365,6 @@ the machine that receives the packet.
      CUTOFFS      21
      NEED_ACK     23
      ACK          24
-     START_MSG    25
 ~~~
 
 **Doff:**
@@ -411,6 +412,8 @@ The structure of a Homa data packet is specified by {{dataPkt}} below:
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
    |                         Message Length                        |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+   |                           Incoming                            |
+   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
    |                        Ack Rpcid (high)                       |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
    |                        Ack Rpcid (low)                        |
@@ -440,6 +443,12 @@ The following fields follow the common header:
 **Message Length:**
 : The total length of the message in bytes. This MUST be the same in
 every data packet for the message.
+
+**Incoming:**
+: The total number of initial bytes of the message that the sender
+will transmit without receiving additional grants. Includes unscheduled
+bytes, granted bytes, plus any additional bytes the sender transmits
+unilaterally (e.g. to round up to a full GSO packet).
 
 **Ack Rpcid:**
 : Identifies another RPC for which the sender is client and the receiver is
@@ -471,33 +480,6 @@ In the simplest case, an RPC requires two `DATA` packets. The first one
 contains the entire request; it is transmitted from client to server and
 has an `S` bit of zero and a zero `Offset`. The second packet is transmitted
 from server to client; it has an `S` bit of one, and a zero `Offset`.
-
-## START_MSG packets {#secStartMessagePkt}
-
-`START_MSG` packets are used by senders to initiate the transfer of
-scheduled messages; they notify the receiver that there is an inbound
-message available and that the receiver should issue grants for it.
-The structure of a `START_MSG` packet is specified by {{startMessagePkt}}
-below:
-
-~~~
-    0                   1                   2                   3
-    0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                         Common Header                         |
-   |                               .                               |
-   |                               .                               |
-   |                               .                               |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                         Message Length                        |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-~~~
-{: #startMessagePkt title="Format of START_MESSAGE packets"}
-
-A `START_MSG` packet contains a common header followed by the following field:
-
-**Message Length:**
-: The total length of the message, in bytes.
 
 ## GRANT packets {#secGrantPkt}
 
@@ -583,8 +565,8 @@ Packets with type `BUSY` are sent by an endpoint when it is unable or
 unwilling to perform an action expected by the receiving endpoint.  A `BUSY`
 packet indicates that the sending endpoint is alive and well and will
 eventually get around to the expected action, so the receiver
-should not time out the RPC. There are currently three situations where
-`BUSY` packets are issued:
+should not time out the RPC.
+`BUSY` packets are issued in the following situations:
 
 * When the server for an RPC receives a `RESEND` request for the response
   message, but the response message is not yet available.
@@ -593,18 +575,12 @@ should not time out the RPC. There are currently three situations where
   available, but it has chosen not to transmit the data because of its
   SRPT policy.
 
-* When a server receives a duplicate `START_MSG` request for an RPC.
-  A client sends a duplicate `START_MSG` if it fails to receive any grants
-  for a new message within a reasonable time frame (in case the `START_MSG`
-  was lost). The server may not have sent grants yet because of its
-  SRPT policy.
-
 A `BUSY` packet consists entirely of the common header.
 
 ## CUTOFFS packets {#secCutoffsPkt}
 
 Packets with type `CUTOFFS` specify how the recipient should
-assign priorities for unscheduled messages in the future
+assign priorities for unscheduled packets in the future
 (see {{secUnsched}} for details). The structure of
 a `CUTOFFS` packet is specified by {{cutoffsPkt}} below:
 
@@ -726,15 +702,17 @@ how much to grant to each message) involves complex considerations and has
 a significant impact on message latency and throughput, network link
 utilization, buffer occupancy in network switches, and packet drops.
 
-The basic lifecycle of a scheduled message is as follows:
+The basic lifecycle of a message requiring grants is as follows:
 
-* The message sender transmits a `START_MSG` packet to inform the receiver
-  of the message. The packet also includes the message's length.
+* The message sender transmits one or more packets containing unscheduled
+  data. It is possible for the amount of unscheduled data in a message to
+  be zero; in this case the sender transmits a `DATA` packet containing
+  no data (but it will indicate the message length).
 
-* Once the `START_MSG` packet has been received, the receiver begins
-  issuing grants for the bytes of the message.
+* Once the first `DATA` packet has been received, the receiver begins
+  issuing grants for the scheduled bytes of the message.
 
-* As grants arrive at the sender, it transmits data packets. As
+* As grants arrive at the sender, it transmits additional `DATA` packets. As
   these packets are received, the receiver issues additional grants, until
   eventually the entire message has been transmitted.
 
@@ -746,10 +724,8 @@ referred to as the *incoming* for the message. A byte is considered to
 have been granted once the `GRANT` packet has been transmitted by the
 receiver,  even if the grant has not yet been received by the sender and/or
 the packet containing the byte has not been transmitted by the sender.
-
-Incoming data also includes unscheduled messages. If a message is
-unscheduled, any of its bytes not yet received at the receiver
-are treated as "incoming".
+Unscheduled data has been implicitly granted, so it is included in the
+message's incoming as soon as the first `DATA` packet arrives at the receiver.
 
 The term *total incoming* refers to the sum of the incomings of all messages
 known to an endpoint.
@@ -784,8 +760,9 @@ with moderate loads, median round-trip times are likely to be at least
 30-50 μs, with 99th-percentile times of 100-300 μs [HomaLinux].
 If we assume a round-trip time of 100 μs in order to ensure consistently
 high throughput under load, with a link speed of 100 Gbps, then the
-incoming for a message must be at least 1.25 Mbytes. As discussed below,
-buffer occupancy considerations may make this amount impractical.
+incoming for a message (and also the amount of unscheduled data) must
+be at least 1.25 Mbytes. As discussed below, buffer occupancy
+considerations may make this amount impractical.
 
 ## SRPT and Overcommitment
 
@@ -1081,10 +1058,10 @@ timeouts at the packet's sender. It MAY respond in either of three ways:
   retransmitted DATA packet).
 
 * The endpoint receiving the `RESEND` MAY respond with `RPC_UNKNOWN`. This
-  happens if the receiver of the `RESEND` is the server for the RPC, but it has
-  not yet received any packets for the RPC (either `DATA` or `START_MSG`).
+  happens if the receiver of the `RESEND` is the server for the RPC but it has
+  not yet received any `DATA` packets for the request.
 
-* The endpoint receiving the `RESEND` MAY respond with a BUSY packet. This
+* The endpoint receiving the `RESEND` MAY respond with a `BUSY` packet. This
   indicates that the recipient of the `RESEND` is alive and aware of the message but is not
   yet prepared to transmit the requested data. This can happen if a server
   receives a `RESEND` for an RPC's response at a time when it has received
@@ -1111,15 +1088,6 @@ packet could potentially be lost. Timeouts are expected to be infrequent
 and the consequences of a timeout are relatively severe, so it is
 better to wait long enough to be certain that the peer has
 crashed or is unreachable.
-
-## Retransmitting `START_MSG` Packets
-
-If an endpoint transmits a `START_MSG` packet for a scheduled message
-and receives no `GRANT` packets for that message, it must eventually
-retransmit the `START_MSG` packet, in case the original `START_MSG`
-was lost. If an endpoint receives a `START_MSG` packet for a message
-that it is already aware of, it should transmit either a `GRANT` or
-`BUSY` packet in response.
 
 # At-Most-Once Semantics {#secAcks}
 
@@ -1326,11 +1294,11 @@ Homa gives receivers considerable control over their incoming
 traffic, and thus over buffer buildup. However, queuing at TOR
 downlinks can still happen in 2 ways:
 
-* Unscheduled messages. Senders can transmit unscheduled messages
+* Unscheduled messages. Senders can transmit the initial bytes of messages
   without receiving permission in advance from receivers. This feature
   provides a significant latency benefit, but it carries the risk of
   buffer buildup. There is no limit to how many senders
-  can transmit unscheduled messages to the same receiver at once.
+  can transmit unscheduled packets to the same receiver at once.
 
 * Overcommitment. Receivers intentionally issue grants to multiple
   incoming messages at once; this will result in
@@ -1378,11 +1346,15 @@ buffer space, it is possible that packet drops may occur for Homa
 at an unacceptably high level. If this happens, Homa can be modified
 in two ways to reduce its buffer utilization.
 
-* Reduce the amount of maximum allowed size for unscheduled messages.
-  Scheduled messages suffer an additional 1 RTT of delay for the
-  `START_MSG` packet and the first `GRANT` packet before data
-  transmission begins; reducing the maximum unscheduled size will
-  increase the number of messages that pay this additional latency.
+* Reduce the amount of unscheduled data allowed for each message.
+  Ideally, the amount of unscheduled data should equal the BDP:
+  this allows messages to be transmitted at full network bandwidth
+  when the network is underloaded. Reducing the amount of unscheduled data
+  will introduce a smalll delay for messages that require grants
+  (e.g., if the unscheduled data limit is reduced to 0.6 BDP, then
+  messages needing grants will incur an extra delay of 0.4 RTT)
+  but it will also reduce buffer usage during incast of unscheduled
+  packets.
 
 * Use grants to limit the total amount of incoming data. To do this,
   Homa endpoints SHOULD keep track of their total incoming data,
@@ -1468,7 +1440,7 @@ protocol specification.
   requirements needed for priority mapping, fairness, starvation
   prevention, or network configuration?
 
-* How to determine the limit for unscheduled messages? Include in CUTOFFS packets?
+* How to determine the limit for unscheduled bytes? Include in CUTOFFS packets?
 
 * Ideally, packet spraying should be used in the switching fabric. However,
   Homa should also be able to spray packets by varying one of the port fields.
