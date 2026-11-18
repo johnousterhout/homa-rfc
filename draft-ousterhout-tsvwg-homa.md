@@ -935,10 +935,14 @@ endpoint. A receiver SHOULD occasionally update its cutoffs to reflect
 changes in traffic patterns and when it does so it MUST assign a new
 version number for the new cutoffs.  The version number is included in
 `CUTOFFS` packets, saved on senders, and included in `DATA`
-packets from the sender to the corresponding receiver. Each time a
-data packet is received, the receiver MUST check the Cutoff
-Version in the packet; if it is out of date, the receiver MUST
-send a new `CUTOFFS` packet to update the sender.
+packets from the sender to the corresponding receiver. When `DATA`
+packets arrive with out-of-date Cutoff Versions, the receiver MUST
+occasionally send new `CUTOFFS` packets to update the sender. It is
+not necessary or desirable to send `CUTOFFS` packets for every out-of-date
+`DATA` packet, since this would result in redundant `CUTOFFS` updates.
+At the same time, `CUTOFFS` packets could be lost, so it may be
+necessary to resend `CUTOFFS` packets if `DATA` packets continue to
+arrive with out-of-date Cutoff Versions.
 
 Homa endpoints SHOULD assign unscheduled priorities so that each
 priority level is used for about the same number of incoming bytes.
