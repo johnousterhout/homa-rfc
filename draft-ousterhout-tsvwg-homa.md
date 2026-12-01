@@ -575,6 +575,10 @@ should not time out the RPC.
   available, but it has chosen not to transmit the data because of its
   SRPT policy.
 
+* When the client for an RPC is withholding grants for the response message
+  in order to prioritize other messages; if it doesn't send occasional
+  `BUSY` packets the server will time out the RPC.
+
 A `BUSY` packet consists entirely of the common header.
 
 ## CUTOFFS packets {#secCutoffsPkt}
