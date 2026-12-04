@@ -190,9 +190,11 @@ features will be discussed in more detail in later sections.
 * Homa receivers are responsible for detecting lost packets and
   requesting retransmission.
 
-* Homa implements "at most once semantics" for RPCs. Among other things,
-  this means that the server for an RPC must retain its state for that
-  RPC until the client has received the response message. Homa implements
+* Homa suppresses duplicate delivery of an RPC request to the server
+  application while the server retains state for that RPC. This guarantee
+  does not extend beyond state reclamation, crashes, or restarts;
+  applications requiring at-most-once effects across those events need
+  durable application-level deduplication (see {{secAcks}}). Homa implements
   an *acknowledgment* mechanism where clients (eventually) inform servers
   that it is safe for them to reclaim RPC state.
 
