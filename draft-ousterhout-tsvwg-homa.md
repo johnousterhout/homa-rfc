@@ -1260,8 +1260,9 @@ Here are some considerations for the design of the pacing mechanism:
 * Thus the Linux kernel implementation of Homa also uses a second approach,
   which is based on information maintained by the Linux dynamic queue limits
   mechanism (DQL). DQL keeps counters that indicate how many bytes of
-  packet data are in the NIC's possession (i.e. packets that have been passed
-  to the NIC but not yet returned after transmission). If the number of
+  packet data have been passed to the NIC but have not yet been reported
+  complete. This includes both data awaiting transmission and data already
+  transmitted whose completion has not yet been reported. If the number of
   outstanding bytes exceeds a limit then the NIC is considered congested and
   Homa will stop queuing more packets until the congestion subsides.
   Measurements in January 2026 indicate that this reduces worst-case total
@@ -1271,9 +1272,11 @@ Here are some considerations for the design of the pacing mechanism:
   first approach is not needed. Unfortunately there can be a significant lag
   (10's of μsecs) between when a packet is transmitted and when the DQL
   counters get updated. In order to keep the NIC running at line rate,
-  The NIC must be allowed to buffer enough data to cover that lag (40 μsecs as
-  of May 2026); this means that outgoing packets can be queued for as much
-  as 40 μsecs. In contrast, the rate-based pacing mechanism can limit
+  the outstanding-byte limit must allow for that lag (40 μsecs worth of
+  data as of May 2026). This allowance can permit a larger transmit queue,
+  but it is not a measurement of actual queuing delay: some outstanding
+  bytes may already have been transmitted. In contrast, the rate-based
+  pacing mechanism can limit
   NIC buffers to about 5 μsecs, which provides a much tighter bound on NIC
   queue length. Thus, tail latency for short messages is minimized with a
   dual approach: the time-based pacing mechanism keeps the NIC queue very
