@@ -571,6 +571,10 @@ should not time out the RPC. These situations include:
   available, but it has chosen not to transmit the data because of its
   SRPT policy.
 
+* When a client is intentionally withholding grants for a response message,
+  or has no buffer space for it, it sends occasional `BUSY` packets to the
+  server so the server can detect client failure if these packets stop.
+
 A `BUSY` packet consists entirely of the common header.
 
 ## CUTOFFS packets {#secCutoffsPkt}
@@ -1039,6 +1043,13 @@ endpoints SHOULD NOT send extraneous `RESEND`s. Here are a few examples:
 
 * If a client has not yet transmitted all of the granted (or unscheduled)
   bytes for a request message, it should not issue a `RESEND` for the response.
+
+A client that has received all of the granted data for a response, or has no
+buffer space for it, sends occasional `BUSY` packets to the server. A server
+waiting for grants aborts the RPC if no packets arrive from the client for a
+timeout period. Servers do not need to send `BUSY` packets in the analogous
+situation: a client waiting for grants issues `RESEND`s, which the server
+answers with `BUSY`.
 
 ## Responding to RESENDs
 
