@@ -1044,8 +1044,9 @@ endpoints SHOULD NOT send extraneous `RESEND`s. Here are a few examples:
 * If a client has not yet transmitted all of the granted (or unscheduled)
   bytes for a request message, it should not issue a `RESEND` for the response.
 
-A client that has received all of the granted data for a response, or has no
-buffer space for it, sends occasional `BUSY` packets to the server. A server
+A client sends periodic `BUSY` packets to the server while the response
+is incomplete and either the client has received all granted response
+data or it is waiting for receive buffer space for that response. A server
 waiting for grants aborts the RPC if no packets arrive from the client for a
 timeout period. Servers do not need to send `BUSY` packets in the analogous
 situation: a client waiting for grants issues `RESEND`s, which the server
