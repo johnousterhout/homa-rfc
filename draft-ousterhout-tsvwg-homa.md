@@ -543,6 +543,14 @@ A Homa endpoint sends a packet with type `RPC_UNKNOWN` when it receives a
 has no outbound message for that Rpcid). An `RPC_UNKNOWN` packet consists of
 a common header with no additional information.
 
+When a client receives an `RPC_UNKNOWN` packet for an RPC whose request
+it is still transmitting, it means the server has no record of the RPC
+(e.g., all of the request's `DATA` packets were lost), so the client
+MUST retransmit all of the request data that it has previously sent.
+When a server receives an `RPC_UNKNOWN` packet, it means the client no
+longer has any record of the RPC (e.g., the client aborted it), so the
+server SHOULD discard its state for the RPC.
+
 ## BUSY packets {#secBusyPkt}
 
 Packets with type `BUSY` are sent by an endpoint when it is unable or
@@ -1052,8 +1060,9 @@ timeouts at the packet's sender. It MAY respond in either of three ways:
   retransmitted DATA packet).
 
 * The endpoint receiving the `RESEND` MAY respond with `RPC_UNKNOWN`. This
-  happens if the receiver of the `RESEND` is the server for the RPC but it has
-  not yet received any `DATA` packets for the request.
+  happens if the receiver of the `RESEND` has no record of the RPC: either
+  it is the server for the RPC and has not yet received any `DATA` packets
+  for the request, or it is the client and the RPC no longer exists.
 
 * The endpoint receiving the `RESEND` MAY respond with a `BUSY` packet. This
   indicates that the recipient of the `RESEND` is alive and aware of the message but is not
@@ -1064,11 +1073,30 @@ timeouts at the packet's sender. It MAY respond in either of three ways:
   the `RESEND` has chosen not to transmit the "missing" data (e.g., it is
   using all of its uplink bandwidth for higher priority transmissions).
 
+`GRANT` packets can also be lost. A receiver expects all granted data to
+arrive, even if the sender may not have received the grant, so it will
+eventually issue a `RESEND` for granted data that has not arrived. If an
+endpoint receives a `RESEND` for data beyond the range it has been
+granted, it MUST assume that a `GRANT` packet was lost and treat the
+`RESEND` as a grant for the requested range, in addition to responding
+to the `RESEND` as described above.
+
 ## Timeouts
 
 If an endpoint issues multiple `RESEND` packets for an RPC and receives no
 response from the peer endpoint, the peer is considered to have failed.
 When this happens, all RPCs involving that endpoint SHOULD be aborted.
+
+An endpoint that has transmitted all of the granted bytes of an outgoing
+message and is waiting for more grants does not issue `RESEND`s for that
+message, so it needs a different way to detect peer failures. A server
+in this situation SHOULD discard its state for the RPC if no packets
+arrive from the client for the RPC during an extended period. To prevent
+this, a client that is withholding grants for a response MUST send
+occasional `BUSY` packets to the server (see {{secBusyPkt}}). A client
+waiting for grants for a request needs no special mechanism: it issues
+`RESEND`s for the response, to which the server responds with `BUSY`
+packets.
 
 An endpoint SHOULD NOT delete per-peer state for a timed-out endpoint,
 such as unscheduled priority cutoffs. This is because the peer might
