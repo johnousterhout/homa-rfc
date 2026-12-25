@@ -5,9 +5,9 @@
 TSVWG Working Group                                        J. Ousterhout
 Internet-Draft                                       Stanford University
 Intended status: Informational                               T. Velappan
-Expires: 14 June 2027                                           S. Bagby
+Expires: 28 June 2027                                           S. Bagby
                                                         Mastercard, Inc.
-                                                        11 December 2026
+                                                        25 December 2026
 
 
             Homa: An RPC Transport Protocol for Datacenters
@@ -40,7 +40,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 14 June 2027.
+   This Internet-Draft will expire on 28 June 2027.
 
 Copyright Notice
 
@@ -310,15 +310,6 @@ Table of Contents
       prioritize messages that have the fewest remaining bytes to
       transmit, both on the sender side and the receiver side.
 
-   *TCP Segmentation Offload (TSO):*  A hardware feature implemented by
-      most NICs, which allows host software to process outgoing network
-      data in units larger than the network MTU.  With TSO, the host
-      generates _TSO frames_, which look like packets that exceed the
-      MTU.  The NIC divides each TSO frame into multiple smaller packets
-      (_segments_) for transmission.  In this document the term "packet"
-      always refers to the entities transmitted on the wire, not TSO
-      frames.
-
    *Top of Rack Switch (TOR):*  The network switches at the edges of the
       datacenter switching fabric.  Individual hosts connect to TORs.
 
@@ -328,49 +319,83 @@ Table of Contents
 
 3.  Packet Formats
 
-   Homa endpoints communicate with packets that are transmitted using an
-   unreliable datagram protocol such as IPv4 [RFC791] or IPv6 [RFC8200].
-   Each packet has a _type_ that determines how the packet is processed.
-   A packet has two parts:
+   Homa packets are carried in UDP [RFC768] datagrams over IPv4 [RFC791]
+   or IPv6 [RFC8200].  The following rules apply to the UDP
+   encapsulation:
+
+   *  The UDP destination port MUST be the port assigned to Homa (TBD;
+      see Section 12).
+
+   *  Receivers MUST ignore the UDP source port.  Senders MAY use any
+      source port value; for example, they may vary it to provide
+      entropy for ECMP routing in the switching fabric or for receive-
+      side scaling on the receiving host [RFC8085].
+
+   *  Senders MUST compute the UDP checksum.  The zero-checksum mode for
+      IPv6 [RFC6936] MUST NOT be used.  Receivers MUST discard packets
+      with incorrect checksums.
+
+   *  Homa MUST NOT depend on IP fragmentation.  Each Homa packet,
+      including its IP and UDP headers, MUST fit within the path MTU,
+      and IPv4 packets SHOULD be sent with the Don't Fragment bit set.
+
+   The UDP payload consists of a Homa packet as described below (IP and
+   UDP headers are not shown in the figures).  Each packet has a _type_
+   that determines how the packet is processed.  A packet has two parts:
 
    *  A _common header_, which has the same format in all packets,
       regardless of type.
 
-   *  Aditional information that is type-specific.  Some packet types
+   *  Additional information that is type-specific.  Some packet types
       have no type-specific information.
 
-   The structure of the common header is specified in Figure 1; it
-   closely mirrors the structure of TCP headers [RFC9293] in order to
-   allow Homa to take advantage of TCP Segmentation Offload (TSO)
-   implemented by many NICs.
+   All multi-byte fields are transmitted in network byte order (big-
+   endian).  Headers are packed, with no padding or alignment between
+   fields: the common header is 13 bytes long and type-specific fields
+   begin immediately after it.  The figures for individual packet types
+   show only the type-specific fields; bit positions in those figures
+   are relative to the end of the common header.
+
+   A packet MAY contain additional bytes after its type-specific header
+   (for DATA packets these bytes contain message data; for other types
+   they are padding, e.g. to satisfy minimum frame size requirements).
+   Receivers MUST ignore padding bytes.  A receiver MUST discard a
+   packet that is too short to contain the complete header for its type.
+
+   The structure of the common header is specified in Figure 1.
 
        0                   1                   2                   3
        0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |          Source Port          |       Destination Port        |
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                            Reserved                           |
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                    Reserved                   |     Type      |
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |  Doff | Rsvd |      Flags     |            Reserved           |
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |           Checksum            |         Urgent Pointer        |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
       |                             Rpcid (high)                      |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
       |                             Rpcid (low)                     |S|
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+      |          Source Port          |       Destination Port        |
+      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+      |     Type      |
+      +-+-+-+-+-+-+-+-+
 
                        Figure 1: Common header format
 
    The fields in the common header are as follows:
 
-   *Source Port:*  Identifier that corresponds to an application-level
-      entity on the the machine that sent the packet.
+   *Rpcid:*  Associates the packet with a particular RPC.  If S is 1
+      (the packet was sent by the server), the Rpcid alone, with the S
+      bit cleared, identifies the RPC at the receiving client.  If S is
+      0, the receiving server identifies the RPC by the combination of
+      the Rpcid and the source address from the IP header.
 
-   *Destination Port:*  Identifier that corresponds to an application-
-      level entity on the the machine that receives the packet.
+   *S:*  If the low-order bit of the Rpcid is 0 it means that the packet
+      was sent by the client for the RPC; 1 means it was sent by the
+      server.
+
+   *Source Port:*  Homa port number that identifies an application-level
+      entity (such as a socket) on the machine that sent the packet.
+      Homa port numbers are independent of UDP port numbers.
+
+   *Destination Port:*  Homa port number that identifies an application-
+      level entity on the machine that receives the packet.
 
    *Type:*  Type of this packet.  Must have one of the following values:
 
@@ -383,44 +408,22 @@ Table of Contents
         NEED_ACK     23
         ACK          24
 
-   *Doff:*  Corresponds to the Data Offset field in TCP.  Only used by
-      senders in order to ensure correct TSO behavior; MUST NOT be used
-      by Homa receivers.
-
-   *Flags:*  Corresponds to the Flags field in TCP.  Set by Homa during
-      TCP hijacking to enable receviers to distinguish Homa-over-TCP
-      packets from genuine TCP packets.
-
-   *Checksum:*  Corresponds to the Checksum field in TCP.  Set by Homa
-      during TCP hijacking.
-
-   *Urgent Pointer:*  Corresponds to the Urgent Pointer in TCP.  Set by
-      Homa during TCP hijacking to enable receviers to distinguish Homa-
-      over-TCP packets from genuine TCP packets.
-
-   *Rpcid:*  Associates the packet with a particular RPC.
-
-   *S:*  If the low-order bit of the Rpcid is 0 it means that the packet
-      was sent by the client for the RPC; 1 means it was sent by the
-      server.
-
-   _We are in the process of changing the protocol so that Homa packets
-   are encapsulated in UDP packets with a reserved destination port
-   number.  Once that protocol change is complete, the format of the
-   common header will shrink and simplify, since it will no longer need
-   to match TCP headers.  TCP hijacking will also be eliminated._
+   Type value 22 is reserved (the Linux implementation uses it for
+   debugging).  Receivers MUST discard packets with unrecognized types.
 
 3.1.  DATA packets
 
-   The structure of a Homa data packet is specified by Figure 2 below:
+   A DATA packet contains part or all of the payload for a message.  The
+   RPC for the message is identified in the common header.  If the S bit
+   is set in the common header then this packet contains data for the
+   response message of the RPC; otherwise it contains data for the
+   request.  The common header is followed by the fields shown in
+   Figure 2 and described below.
 
        0                   1                   2                   3
        0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                         Common Header                         |
-      |                               .                               |
-      |                               .                               |
-      |                               .                               |
+      |                             Offset                            |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
       |                         Message Length                        |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
@@ -432,24 +435,18 @@ Table of Contents
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
       |        Ack Server Port        |         Cutoff Version        |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |    Retrans    |                    Reserved                   |
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                             Offset                            |
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                         Message Data                          |
+      |    Retrans    |         Message Data                          |
+      +-+-+-+-+-+-+-+-+               .                               |
+      |                               .                               |
       |                               .                               |
       |                               .                               |
       |                               .                               |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 
-                      Figure 2: Format of DATA packets
+               Figure 2: Type-specific fields of DATA packets
 
-   A data packet contains part or all of the payload for a message.  It
-   MUST start with a common header whose Type is DATA and whose Rpcid
-   specifies the RPC that the data is associated with.  If the S bit is
-   set in the common header then this packet contains data for the
-   response message of the RPC; otherwise it contains data for the
-   request.  The following fields follow the common header:
+   *Offset:*  Offset within the message of the first byte of data
+      contained in this packet.
 
    *Message Length:*  The total length of the message in bytes.  This
       MUST be the same in every data packet for the message.
@@ -477,9 +474,6 @@ Table of Contents
    *Retrans:*  If this byte is nonzero it means the packet was sent in
       response to a RESEND packet.
 
-   *Offset:*  Offset within the message of the first byte of data
-      contained in this packet.
-
    *Message Data:*  Partial or complete contents of the message.  The
       amount of data is determined by the length of the packet.  This
       field is OPTIONAL.
@@ -493,26 +487,19 @@ Table of Contents
 3.2.  GRANT packets
 
    GRANT packets are used to manage network queue lengths when multiple
-   senders attempt to send messages to the same destination.  The
-   structure of a grant packet is specified by Figure 3 below:
+   senders attempt to send messages to the same destination.  A GRANT
+   packet consists of a common header followed by the fields shown in
+   Figure 3 and described below.
 
        0                   1                   2                   3
        0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                         Common Header                         |
-      |                               .                               |
-      |                               .                               |
-      |                               .                               |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
       |                             Offset                            |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
       |    Priority   |
       +-+-+-+-+-+-+-+-+
 
-                     Figure 3: Format of GRANT packets
-
-   A GRANT packet contains a common header followed by the following
-   fields:
+              Figure 3: Type-specific fields of GRANT packets
 
    *Offset:*  The recipient of the GRANT packet is now entitled to
       transmit all of the data in the message given by the Rpcid common
@@ -524,16 +511,12 @@ Table of Contents
 3.3.  RESEND packets
 
    A Homa endpoint sends RESEND packets when message data that it is
-   expecting to receive is overdue and possibly lost.  The structure of
-   a RESEND packet is specified by Figure 4 below:
+   expecting to receive is overdue and possibly lost.  A RESEND packet
+   consists of a common header followed by the fields shown in Figure 4
+   and described below.
 
        0                   1                   2                   3
        0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                         Common Header                         |
-      |                               .                               |
-      |                               .                               |
-      |                               .                               |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
       |                             Offset                            |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
@@ -542,10 +525,7 @@ Table of Contents
       |    Priority   |
       +-+-+-+-+-+-+-+-+
 
-                     Figure 4: Format of RESEND packets
-
-   A RESEND packet contains a common header followed by the following
-   fields:
+              Figure 4: Type-specific fields of RESEND packets
 
    *Offset:*  The offset within the message of the first byte of data to
       retransmit.
@@ -563,6 +543,14 @@ Table of Contents
    a RESEND packet with an Rpcid that is unknown to it (i.e. the
    endpoint has no outbound message for that Rpcid).  An RPC_UNKNOWN
    packet consists of a common header with no additional information.
+
+   When a client receives an RPC_UNKNOWN packet for an RPC whose request
+   it is still transmitting, it means the server has no record of the
+   RPC (e.g., all of the request's DATA packets were lost), so the
+   client MUST retransmit all of the request data that it has previously
+   sent.  When a server receives an RPC_UNKNOWN packet, it means the
+   client no longer has any record of the RPC (e.g., the client aborted
+   it), so the server SHOULD discard its state for the RPC.
 
 3.5.  BUSY packets
 
@@ -590,16 +578,11 @@ Table of Contents
 
    Packets with type CUTOFFS specify how the recipient should assign
    priorities for unscheduled packets in the future (see Section 5.2 for
-   details).  The structure of a CUTOFFS packet is specified by Figure 5
-   below:
+   details).  A CUTOFFS packet consists of a common header followed by
+   the fields shown in Figure 5 and described below.
 
        0                   1                   2                   3
        0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                         Common Header                         |
-      |                               .                               |
-      |                               .                               |
-      |                               .                               |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
       |                           Cutoffs[0]                          |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
@@ -612,10 +595,7 @@ Table of Contents
       |         Cutoff Version        |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 
-                    Figure 5: Format of CUTOFFS packets
-
-   A CUTOFFS packet contains a common header followed by the following
-   fields:
+             Figure 5: Type-specific fields of CUTOFFS packets
 
    *Cutoffs:*  An array of 8 monotonically nonincreasing 32-bit values.
       The priority for an unscheduled DATA packet sent from the CUTOFFS
@@ -624,7 +604,7 @@ Table of Contents
       Entry 0 in Cutoffs must be greater than or equal to the largest
       allowable message length.
 
-   *Cutoff Version:*  Identfies this particular choice of cutoffs; the
+   *Cutoff Version:*  Identifies this particular choice of cutoffs; the
       CUTOFFS recipient MUST include this value as the Cutoff Version in
       all future DATA packets sent to the CUTOFFS sender (this allows
       the sender to detect when cutoffs need to be updated).
@@ -647,42 +627,53 @@ Table of Contents
 3.8.  ACK packets
 
    An ACK packet is sent from a client to a server.  It acknowledges
-   that the server can safely reclaim state for one or more RPCs.  The
-   structure of an ACK packet is specified by Figure 6 below:
+   that the server can safely reclaim state for one or more RPCs.  An
+   ACK packet consists of a common header followed by the fields shown
+   in Figure 6 and described below.
+
+       0                   1                   2                   3
+       0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
+      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+      |            Num_Acks           |
+      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+      .                                                               .
+      .        Ack Entries (5 entries, 10 bytes each, unpadded)       .
+      .                                                               .
+      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+
+               Figure 6: Type-specific fields of ACK packets
+
+   An ACK packet can acknowledge multiple RPCs.  First, it acknowledges
+   the RPC identified by the Rpcid and Destination Port fields of the
+   common header (the Destination Port is the server's port for the
+   RPC).  It also acknowledges additional RPCs specified by the fields
+   below.
+
+   *Num_Acks:*  The number of valid entries in the array of
+      acknowledgments that follows this field.  Must be no greater than
+      5.
+
+   *Ack Entries:*  An array of 5 ack entries, which immediately follows
+      Num_Acks with no padding.  The array always contains 5 entries,
+      regardless of the value of Num_Acks, so an ACK packet is always 65
+      bytes long.  Receivers MUST ignore entries beyond Num_Acks.
+
+   Each ack entry is 10 bytes long, with the format given in Figure 7
+   (bit positions are relative to the start of the entry):
 
        0                   1                   2                   3
        0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                         Common Header                         |
-      |                               .                               |
-      |                               .                               |
-      |                               .                               |
+      |                        Ack Rpcid (high)                       |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |            Num_Acks           |
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                           Ack Rpcid (high)                    |
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                           Ack Rpcid (low)                     |
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |          Server Port          |
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                             Rpcid (high)                      |
-      +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      |                             Rpcid (low)                       |
+      |                        Ack Rpcid (low)                        |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
       |          Server Port          |
       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-      . . .
 
-                      Figure 6: Format of ACK packets
+                      Figure 7: Format of an ack entry
 
-   An ACK packet can acknowledge multiple RPCs.  First, it acknowledges
-   the RPC identified by the Rpcid and Server Port fields of the common
-   header.  It also acknowleldges additional RPCs specified with
-   information following the common header:
-
-   *Num_Acks:*  Indicates how many additional acknowledgments follow
-      after this field.
+   The fields of each entry are as follows:
 
    *Ack Rpcid:*  Identifies an RPC with the following properties:
 
@@ -695,10 +686,10 @@ Table of Contents
       *  Or, the Ack Rpcid was received in a NEED_ACK message but was
          unknown to the client.
 
-   *Ack Server Port:*  The server port associated with Ack Rpcid.
+   *Server Port:*  The server port associated with Ack Rpcid.
 
-   _It does not appear that Acks need to include a `Server Port.  This
-   field should probably be eliminated._
+   _It does not appear that acks need to include a Server Port.  This
+   field should probably be eliminated (in both ACK and DATA packets)._
 
 4.  Policy Considerations for Grants
 
@@ -843,7 +834,7 @@ Table of Contents
    to grant to multiple messages from the same endpoint.  This is
    because it is becoming increasingly difficult for a single message to
    consume all of the outbound bandwidth of a network link.  For
-   example, the bandwidth for copying data from user space into nework
+   example, the bandwidth for copying data from user space into network
    packets has been measured at 30-40 Gbps on some machines; this is
    inadequate to support a 100 Gbps link.  When this occurs, it may make
    sense to grant to multiple messages from the same endpoint in order
@@ -916,7 +907,7 @@ Table of Contents
    messages receive higher priorities).  A collection of "cutoffs"
    identifies the message lengths that separate different priority
    levels.  Each receiver communicates its cutoffs to senders using
-   CUTOFF packets.  Senders retain information about the cutoffs for
+   CUTOFFS packets.  Senders retain information about the cutoffs for
    each endpoint that they communicate with, and use that information to
    choose priorities for unscheduled packets.
 
@@ -1012,7 +1003,7 @@ Table of Contents
    issue RESENDs for the response even if the request message has not
    been fully transmitted, for reasons given in the next paragraph.
 
-   Servers MUST issues RESENDs for missing parts of the request message;
+   Servers MUST issue RESENDs for missing parts of the request message;
    these MAY be triggered in either of two ways.  First, the server MAY
    set its own timers to track progress on request messages and then
    issue RESENDs if packets do not arrive in a timely fashion.  However,
@@ -1022,7 +1013,7 @@ Table of Contents
    will eventually send a RESEND for the response.  If a RESEND arrives
    at a server for an unknown RPC, then the server MUST issue an
    RPC_UNKNOWN packet.  On receipt of the RPC_UNKNOWN, the client
-   retransmits everything it has previsouly sent.  A server MAY choose
+   retransmits everything it has previously sent.  A server MAY choose
    not to set its own timers and to rely entirely on RESEND requests
    sent by clients.
 
@@ -1073,8 +1064,10 @@ Table of Contents
       in each retransmitted DATA packet).
 
    *  The endpoint receiving the RESEND MAY respond with RPC_UNKNOWN.
-      This happens if the receiver of the RESEND is the server for the
-      RPC but it has not yet received any DATA packets for the request.
+      This happens if the receiver of the RESEND has no record of the
+      RPC: either it is the server for the RPC and has not yet received
+      any DATA packets for the request, or it is the client and the RPC
+      no longer exists.
 
    *  The endpoint receiving the RESEND MAY respond with a BUSY packet.
       This indicates that the recipient of the RESEND is alive and aware
@@ -1086,12 +1079,31 @@ Table of Contents
       has chosen not to transmit the "missing" data (e.g., it is using
       all of its uplink bandwidth for higher priority transmissions).
 
+   GRANT packets can also be lost.  A receiver expects all granted data
+   to arrive, even if the sender may not have received the grant, so it
+   will eventually issue a RESEND for granted data that has not arrived.
+   If an endpoint receives a RESEND for data beyond the range it has
+   been granted, it MUST assume that a GRANT packet was lost and treat
+   the RESEND as a grant for the requested range, in addition to
+   responding to the RESEND as described above.
+
 6.4.  Timeouts
 
    If an endpoint issues multiple RESEND packets for an RPC and receives
    no response from the peer endpoint, the peer is considered to have
    failed.  When this happens, all RPCs involving that endpoint SHOULD
    be aborted.
+
+   An endpoint that has transmitted all of the granted bytes of an
+   outgoing message and is waiting for more grants does not issue
+   RESENDs for that message, so it needs a different way to detect peer
+   failures.  A server in this situation SHOULD discard its state for
+   the RPC if no packets arrive from the client for the RPC during an
+   extended period.  To prevent this, a client that is withholding
+   grants for a response MUST send occasional BUSY packets to the server
+   (see Section 3.5).  A client waiting for grants for a request needs
+   no special mechanism: it issues RESENDs for the response, to which
+   the server responds with BUSY packets.
 
    An endpoint SHOULD NOT delete per-peer state for a timed-out
    endpoint, such as unscheduled priority cutoffs.  This is because the
@@ -1311,7 +1323,7 @@ Table of Contents
 
    The most common location for buffer buildup is at the edge downlinks
    from TORs to hosts.  Queuing is caused by incast, where multiple
-   senders transmit simltaneously to the same receiver.  Assuming all
+   senders transmit simultaneously to the same receiver.  Assuming all
    links have the same bandwidth, there is no way for the receiver's
    downlink to transmit packets as fast as they arrive at the TOR.
 
@@ -1342,8 +1354,8 @@ Table of Contents
 
 9.2.  Configuring the network
 
-   Network switches SHOULD configured in 2 ways to reduce the likelihood
-   of buffer overflows for Homa:
+   Network switches SHOULD be configured in 2 ways to reduce the
+   likelihood of buffer overflows for Homa:
 
    *  Buffer space within a switch SHOULD be shared dynamically across
       egress ports, rather than statically allocating space to each
@@ -1377,10 +1389,10 @@ Table of Contents
       Ideally, the amount of unscheduled data should equal the BDP: this
       allows messages to be transmitted at full network bandwidth when
       the network is underloaded.  Reducing the amount of unscheduled
-      data will introduce a smalll delay for messages that require
-      grants (e.g., if the unscheduled data limit is reduced to 0.6 BDP,
-      then messages needing grants will incur an extra delay of 0.4 RTT)
-      but it will also reduce buffer usage during incast of unscheduled
+      data will introduce a small delay for messages that require grants
+      (e.g., if the unscheduled data limit is reduced to 0.6 BDP, then
+      messages needing grants will incur an extra delay of 0.4 RTT) but
+      it will also reduce buffer usage during incast of unscheduled
       packets.
 
    *  Use grants to limit the total amount of incoming data.  To do
@@ -1404,9 +1416,33 @@ Table of Contents
    would welcome help identifying potential threats and other security
    issues.
 
+   Homa relies on UDP encapsulation, which provides no authentication or
+   confidentiality.  Any host that can send UDP packets to a Homa
+   endpoint can inject Homa packets, so Homa is intended for use only
+   within datacenter networks where such access is controlled.  Because
+   Homa uses a fixed UDP destination port, firewalls and other network
+   devices can easily identify and filter Homa traffic (e.g., to keep it
+   from entering or leaving the datacenter).
+
 12.  IANA Considerations
 
-   IANA has assigned IP protocol number 146 for Homa.
+   IANA is requested to assign a UDP port number for Homa from the User
+   Ports range of the "Service Name and Transport Protocol Port Number
+   Registry" [RFC6335], with the following registration:
+
+   Service Name:  homa
+
+   Transport Protocol:  udp
+
+   Assignee:  IESG iesg@ietf.org (mailto:iesg@ietf.org)
+
+   Contact:  IETF Chair chair@ietf.org (mailto:chair@ietf.org)
+
+   Description:  Homa transport protocol
+
+   Reference:  This document
+
+   Homa uses this port as the UDP destination port in all Homa packets.
 
 13.  Questions and Unresolved Issues
 
@@ -1434,17 +1470,10 @@ Table of Contents
 
 13.2.  Encapsulation and wire format
 
-   *  Which packet-carriage method should this version specify: Homa
-      directly using IP protocol number 146, or Homa over UDP?  Could
-      the choice also define packet demultiplexing, checksum handling,
-      address-family behavior, and any required IANA actions?  Once UDP
-      encapsulation is complete, should all mention of TCP hijacking be
-      removed?
-
    *  What additional rules would independent implementers need for
       field encoding, the relationship between Rpcid and S, protocol
-      versioning, malformed packets, and packet-size, path-MTU, or
-      fragmentation behavior?
+      versioning, malformed packets, and packet-size or path-MTU
+      behavior?
 
    *  Specify constants, such as largest message length and number of
       priorities?
@@ -1478,8 +1507,10 @@ Table of Contents
       CUTOFFS packets?
 
    *  Ideally, packet spraying should be used in the switching fabric.
-      However, Homa should also be able to spray packets by varying one
-      of the port fields.
+      Where the fabric uses flow hashing instead, senders can
+      approximate spraying by varying the UDP source port (similar to
+      [RFC8086]).  Should this document recommend a particular policy
+      for choosing source ports?
 
 13.6.  Publication scope
 
@@ -1490,6 +1521,10 @@ Table of Contents
 14.  References
 
 14.1.  Normative References
+
+   [RFC768]   Postel, J., "User Datagram Protocol", STD 6, RFC 768,
+              DOI 10.17487/RFC768, August 1980,
+              <https://www.rfc-editor.org/rfc/rfc768>.
 
    [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
               Requirement Levels", BCP 14, RFC 2119,
@@ -1527,6 +1562,26 @@ Table of Contents
    [RFC791]   Postel, J., "Internet Protocol", STD 5, RFC 791,
               DOI 10.17487/RFC791, September 1981,
               <https://www.rfc-editor.org/rfc/rfc791>.
+
+   [RFC6335]  Cotton, M., Eggert, L., Touch, J., Westerlund, M., and S.
+              Cheshire, "Internet Assigned Numbers Authority (IANA)
+              Procedures for the Management of the Service Name and
+              Transport Protocol Port Number Registry", BCP 165,
+              RFC 6335, DOI 10.17487/RFC6335, August 2011,
+              <https://www.rfc-editor.org/rfc/rfc6335>.
+
+   [RFC6936]  Fairhurst, G. and M. Westerlund, "Applicability Statement
+              for the Use of IPv6 UDP Datagrams with Zero Checksums",
+              RFC 6936, DOI 10.17487/RFC6936, April 2013,
+              <https://www.rfc-editor.org/rfc/rfc6936>.
+
+   [RFC8085]  Eggert, L., Fairhurst, G., and G. Shepherd, "UDP Usage
+              Guidelines", BCP 145, RFC 8085, DOI 10.17487/RFC8085,
+              March 2017, <https://www.rfc-editor.org/rfc/rfc8085>.
+
+   [RFC8086]  Yong, L., Ed., Crabbe, E., Xu, X., and T. Herbert, "GRE-
+              in-UDP Encapsulation", RFC 8086, DOI 10.17487/RFC8086,
+              March 2017, <https://www.rfc-editor.org/rfc/rfc8086>.
 
    [RFC8200]  Deering, S. and R. Hinden, "Internet Protocol, Version 6
               (IPv6) Specification", STD 86, RFC 8200,

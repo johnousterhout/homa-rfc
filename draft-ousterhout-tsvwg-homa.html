@@ -1054,7 +1054,7 @@ svg {
 </tr></thead>
 <tfoot><tr>
 <td class="left">Ousterhout, et al.</td>
-<td class="center">Expires 14 June 2027</td>
+<td class="center">Expires 28 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1067,12 +1067,12 @@ svg {
 <dd class="internet-draft">draft-ousterhout-tsvwg-homa-latest</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-11" class="published">11 December 2026</time>
+<time datetime="2026-12-25" class="published">25 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Informational</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-14">14 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-28">28 June 2027</time></dd>
 <dt class="label-authors">Authors:</dt>
 <dd class="authors">
 <div class="author">
@@ -1122,7 +1122,7 @@ improvement for all datacenter environments.<a href="#section-abstract-1" class=
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 14 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 28 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1590,28 +1590,17 @@ corresponding Homa endpoint.<a href="#section-2-3.30.1" class="pilcrow">¶</a></
 bytes to transmit, both on the sender side and the receiver side.<a href="#section-2-3.32.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-2-3.33"><strong>TCP Segmentation Offload (TSO):</strong></dt>
+<dt id="section-2-3.33"><strong>Top of Rack Switch (TOR):</strong></dt>
         <dd style="margin-left: 1.5em" id="section-2-3.34">
-          <p id="section-2-3.34.1">A hardware feature implemented by most NICs, which allows host
-software to process outgoing network data in units larger than
-the network MTU. With TSO, the host generates <em>TSO frames</em>,
-which look like packets that exceed the MTU. The NIC divides
-each TSO frame into multiple smaller packets (<em>segments</em>) for
-transmission. In this document the term "packet" always refers
-to the entities transmitted on the wire, not TSO frames.<a href="#section-2-3.34.1" class="pilcrow">¶</a></p>
+          <p id="section-2-3.34.1">The network switches at the edges of the datacenter switching
+fabric. Individual hosts connect to TORs.<a href="#section-2-3.34.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-2-3.35"><strong>Top of Rack Switch (TOR):</strong></dt>
+<dt id="section-2-3.35"><strong>Unscheduled Data:</strong></dt>
         <dd style="margin-left: 1.5em" id="section-2-3.36">
-          <p id="section-2-3.36.1">The network switches at the edges of the datacenter switching
-fabric. Individual hosts connect to TORs.<a href="#section-2-3.36.1" class="pilcrow">¶</a></p>
-</dd>
-        <dd class="break"></dd>
-<dt id="section-2-3.37"><strong>Unscheduled Data:</strong></dt>
-        <dd style="margin-left: 1.5em" id="section-2-3.38">
-          <p id="section-2-3.38.1">The initial portion of a message, which may be transmitted
+          <p id="section-2-3.36.1">The initial portion of a message, which may be transmitted
 unilaterally by the sending without waiting for permission
-from the receiver.<a href="#section-2-3.38.1" class="pilcrow">¶</a></p>
+from the receiver.<a href="#section-2-3.36.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
@@ -1622,72 +1611,115 @@ from the receiver.<a href="#section-2-3.38.1" class="pilcrow">¶</a></p>
       <h2 id="name-packet-formats">
 <a href="#section-3" class="section-number selfRef">3. </a><a href="#name-packet-formats" class="section-name selfRef">Packet Formats</a>
       </h2>
-<p id="section-3-1">Homa endpoints communicate with packets that are transmitted using an
-unreliable datagram protocol such as IPv4 <span>[<a href="#RFC791" class="cite xref">RFC791</a>]</span> or IPv6 <span>[<a href="#RFC8200" class="cite xref">RFC8200</a>]</span>.
-Each packet has a <em>type</em> that determines how the packet is processed.
-A packet has two parts:<a href="#section-3-1" class="pilcrow">¶</a></p>
+<p id="section-3-1">Homa packets are carried in UDP <span>[<a href="#RFC768" class="cite xref">RFC768</a>]</span> datagrams over
+IPv4 <span>[<a href="#RFC791" class="cite xref">RFC791</a>]</span> or IPv6 <span>[<a href="#RFC8200" class="cite xref">RFC8200</a>]</span>. The following rules apply to the
+UDP encapsulation:<a href="#section-3-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-3-2.1">
-          <p id="section-3-2.1.1">A <em>common header</em>, which has the same format in all packets,
-regardless of type.<a href="#section-3-2.1.1" class="pilcrow">¶</a></p>
+          <p id="section-3-2.1.1">The UDP destination port <span class="bcp14">MUST</span> be the port assigned to Homa
+(TBD; see <a href="#secIana" class="auto internal xref">Section 12</a>).<a href="#section-3-2.1.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-3-2.2">
-          <p id="section-3-2.2.1">Aditional information that is type-specific. Some packet types have
-no type-specific information.<a href="#section-3-2.2.1" class="pilcrow">¶</a></p>
+          <p id="section-3-2.2.1">Receivers <span class="bcp14">MUST</span> ignore the UDP source port. Senders <span class="bcp14">MAY</span> use any
+source port value; for example, they may vary it to provide entropy
+for ECMP routing in the switching fabric or for receive-side scaling
+on the receiving host <span>[<a href="#RFC8085" class="cite xref">RFC8085</a>]</span>.<a href="#section-3-2.2.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-3-2.3">
+          <p id="section-3-2.3.1">Senders <span class="bcp14">MUST</span> compute the UDP checksum. The zero-checksum mode for
+IPv6 <span>[<a href="#RFC6936" class="cite xref">RFC6936</a>]</span> <span class="bcp14">MUST NOT</span> be used. Receivers <span class="bcp14">MUST</span> discard packets
+with incorrect checksums.<a href="#section-3-2.3.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-3-2.4">
+          <p id="section-3-2.4.1">Homa <span class="bcp14">MUST NOT</span> depend on IP fragmentation. Each Homa packet,
+including its IP and UDP headers, <span class="bcp14">MUST</span> fit within the path MTU, and
+IPv4 packets <span class="bcp14">SHOULD</span> be sent with the Don't Fragment bit set.<a href="#section-3-2.4.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
-<p id="section-3-3">The structure of the common header is specified in <a href="#commonHdr" class="auto internal xref">Figure 1</a>;
-it closely mirrors the structure
-of TCP headers <span>[<a href="#RFC9293" class="cite xref">RFC9293</a>]</span> in order to allow Homa to take advantage
-of TCP Segmentation Offload (TSO) implemented by many NICs.<a href="#section-3-3" class="pilcrow">¶</a></p>
+<p id="section-3-3">The UDP payload consists of a Homa packet as described below (IP and
+UDP headers are not shown in the figures).
+Each packet has a <em>type</em> that determines how the packet is processed.
+A packet has two parts:<a href="#section-3-3" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-3-4.1">
+          <p id="section-3-4.1.1">A <em>common header</em>, which has the same format in all packets,
+regardless of type.<a href="#section-3-4.1.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-3-4.2">
+          <p id="section-3-4.2.1">Additional information that is type-specific. Some packet types have
+no type-specific information.<a href="#section-3-4.2.1" class="pilcrow">¶</a></p>
+</li>
+      </ul>
+<p id="section-3-5">All multi-byte fields are transmitted in network byte order
+(big-endian). Headers are packed, with no padding or alignment between
+fields: the common header is 13 bytes long and type-specific fields
+begin immediately after it. The figures for individual packet types
+show only the type-specific fields; bit positions in those figures
+are relative to the end of the common header.<a href="#section-3-5" class="pilcrow">¶</a></p>
+<p id="section-3-6">A packet <span class="bcp14">MAY</span> contain additional bytes after its type-specific header
+(for <code>DATA</code> packets these bytes contain message data; for other types
+they are padding, e.g. to satisfy minimum frame size requirements).
+Receivers <span class="bcp14">MUST</span> ignore padding bytes. A receiver <span class="bcp14">MUST</span> discard a packet
+that is too short to contain the complete header for its type.<a href="#section-3-6" class="pilcrow">¶</a></p>
+<p id="section-3-7">The structure of the common header is specified in <a href="#commonHdr" class="auto internal xref">Figure 1</a>.<a href="#section-3-7" class="pilcrow">¶</a></p>
 <span id="name-common-header-format"></span><div id="commonHdr">
 <figure id="figure-1">
-        <div class="alignLeft art-text artwork" id="section-3-4.1">
+        <div class="alignLeft art-text artwork" id="section-3-8.1">
 <pre>
     0                   1                   2                   3
     0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |          Source Port          |       Destination Port        |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                            Reserved                           |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                    Reserved                   |     Type      |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |  Doff | Rsvd |      Flags     |            Reserved           |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |           Checksum            |         Urgent Pointer        |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
    |                             Rpcid (high)                      |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
    |                             Rpcid (low)                     |S|
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+   |          Source Port          |       Destination Port        |
+   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+   |     Type      |
+   +-+-+-+-+-+-+-+-+
 </pre>
 </div>
 <figcaption><a href="#figure-1" class="selfRef">Figure 1</a>:
 <a href="#name-common-header-format" class="selfRef">Common header format</a>
         </figcaption></figure>
 </div>
-<p id="section-3-5">The fields in the common header are as follows:<a href="#section-3-5" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-3-6">
-        <dt id="section-3-6.1"><strong>Source Port:</strong></dt>
-        <dd style="margin-left: 1.5em" id="section-3-6.2">
-          <p id="section-3-6.2.1">Identifier that corresponds to an application-level entity on the
-the machine that sent the packet.<a href="#section-3-6.2.1" class="pilcrow">¶</a></p>
+<p id="section-3-9">The fields in the common header are as follows:<a href="#section-3-9" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-3-10">
+        <dt id="section-3-10.1"><strong>Rpcid:</strong></dt>
+        <dd style="margin-left: 1.5em" id="section-3-10.2">
+          <p id="section-3-10.2.1">Associates the packet with a particular RPC. If <code>S</code> is 1 (the packet
+was sent by the server), the Rpcid alone, with the <code>S</code> bit cleared,
+identifies the RPC at the receiving client. If <code>S</code> is 0, the receiving
+server identifies the RPC by the combination of the Rpcid and the
+source address from the IP header.<a href="#section-3-10.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-3-6.3"><strong>Destination Port:</strong></dt>
-        <dd style="margin-left: 1.5em" id="section-3-6.4">
-          <p id="section-3-6.4.1">Identifier that corresponds to an application-level entity on the
-the machine that receives the packet.<a href="#section-3-6.4.1" class="pilcrow">¶</a></p>
+<dt id="section-3-10.3"><strong>S:</strong></dt>
+        <dd style="margin-left: 1.5em" id="section-3-10.4">
+          <p id="section-3-10.4.1">If the low-order bit of the Rpcid is 0 it means that the packet was sent
+by the client for the RPC; 1 means it was sent by the server.<a href="#section-3-10.4.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
-<dt id="section-3-6.5"><strong>Type:</strong></dt>
-        <dd style="margin-left: 1.5em" id="section-3-6.6">
-          <p id="section-3-6.6.1">Type of this packet. Must have one of the following values:<a href="#section-3-6.6.1" class="pilcrow">¶</a></p>
+<dt id="section-3-10.5"><strong>Source Port:</strong></dt>
+        <dd style="margin-left: 1.5em" id="section-3-10.6">
+          <p id="section-3-10.6.1">Homa port number that identifies an application-level entity (such
+as a socket) on the machine that sent the packet. Homa port numbers
+are independent of UDP port numbers.<a href="#section-3-10.6.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-3-10.7"><strong>Destination Port:</strong></dt>
+        <dd style="margin-left: 1.5em" id="section-3-10.8">
+          <p id="section-3-10.8.1">Homa port number that identifies an application-level entity on
+the machine that receives the packet.<a href="#section-3-10.8.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-3-10.9"><strong>Type:</strong></dt>
+        <dd style="margin-left: 1.5em" id="section-3-10.10">
+          <p id="section-3-10.10.1">Type of this packet. Must have one of the following values:<a href="#section-3-10.10.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
-<div class="alignLeft art-text artwork" id="section-3-7">
+<div class="alignLeft art-text artwork" id="section-3-11">
 <pre>
      DATA         16
      GRANT        17
@@ -1697,68 +1729,28 @@ the machine that receives the packet.<a href="#section-3-6.4.1" class="pilcrow">
      CUTOFFS      21
      NEED_ACK     23
      ACK          24
-</pre><a href="#section-3-7" class="pilcrow">¶</a>
+</pre><a href="#section-3-11" class="pilcrow">¶</a>
 </div>
-<span class="break"></span><dl class="dlParallel" id="section-3-8">
-        <dt id="section-3-8.1"><strong>Doff:</strong></dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.2">
-          <p id="section-3-8.2.1">Corresponds to the Data Offset field in TCP. Only used by senders
-in order to ensure correct TSO behavior; <span class="bcp14">MUST NOT</span> be used by Homa receivers.<a href="#section-3-8.2.1" class="pilcrow">¶</a></p>
-</dd>
-        <dd class="break"></dd>
-<dt id="section-3-8.3"><strong>Flags:</strong></dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.4">
-          <p id="section-3-8.4.1">Corresponds to the Flags field in TCP.  Set by Homa during TCP hijacking
-to enable receviers to distinguish Homa-over-TCP packets from genuine TCP
-packets.<a href="#section-3-8.4.1" class="pilcrow">¶</a></p>
-</dd>
-        <dd class="break"></dd>
-<dt id="section-3-8.5"><strong>Checksum:</strong></dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.6">
-          <p id="section-3-8.6.1">Corresponds to the Checksum field in TCP. Set by Homa during TCP hijacking.<a href="#section-3-8.6.1" class="pilcrow">¶</a></p>
-</dd>
-        <dd class="break"></dd>
-<dt id="section-3-8.7"><strong>Urgent Pointer:</strong></dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.8">
-          <p id="section-3-8.8.1">Corresponds to the Urgent Pointer in TCP. Set by Homa during TCP
-hijacking to enable receviers to distinguish Homa-over-TCP packets
-from genuine TCP packets.<a href="#section-3-8.8.1" class="pilcrow">¶</a></p>
-</dd>
-        <dd class="break"></dd>
-<dt id="section-3-8.9"><strong>Rpcid:</strong></dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.10">
-          <p id="section-3-8.10.1">Associates the packet with a particular RPC.<a href="#section-3-8.10.1" class="pilcrow">¶</a></p>
-</dd>
-        <dd class="break"></dd>
-<dt id="section-3-8.11"><strong>S:</strong></dt>
-        <dd style="margin-left: 1.5em" id="section-3-8.12">
-          <p id="section-3-8.12.1">If the low-order bit of the Rpcid is 0 it means that the packet was sent
-by the client for the RPC; 1 means it was sent by the server.<a href="#section-3-8.12.1" class="pilcrow">¶</a></p>
-</dd>
-      <dd class="break"></dd>
-</dl>
-<p id="section-3-9"><em>We are in the process of changing the protocol so that Homa packets
-are encapsulated in UDP packets with a reserved destination port number.
-Once that protocol change is complete, the format of the common header will
-shrink and simplify, since it will no longer need to match TCP headers.
-TCP hijacking will also be eliminated.</em><a href="#section-3-9" class="pilcrow">¶</a></p>
+<p id="section-3-12">Type value 22 is reserved (the Linux implementation uses it for
+debugging). Receivers <span class="bcp14">MUST</span> discard packets with unrecognized types.<a href="#section-3-12" class="pilcrow">¶</a></p>
 <div id="secDataPkt">
 <section id="section-3.1">
         <h3 id="name-data-packets">
 <a href="#section-3.1" class="section-number selfRef">3.1. </a><a href="#name-data-packets" class="section-name selfRef">DATA packets</a>
         </h3>
-<p id="section-3.1-1">The structure of a Homa data packet is specified by <a href="#dataPkt" class="auto internal xref">Figure 2</a> below:<a href="#section-3.1-1" class="pilcrow">¶</a></p>
-<span id="name-format-of-data-packets"></span><div id="dataPkt">
+<p id="section-3.1-1">A <code>DATA</code> packet contains part or all of the payload for a message. The RPC
+for the message is identified in the common header. If the <code>S</code> bit is set in
+the common header then this packet contains data for the response message
+of the RPC; otherwise it contains data for the request. The common header
+is followed by the fields shown in <a href="#dataPkt" class="auto internal xref">Figure 2</a> and described below.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
+<span id="name-type-specific-fields-of-dat"></span><div id="dataPkt">
 <figure id="figure-2">
           <div class="alignLeft art-text artwork" id="section-3.1-2.1">
 <pre>
     0                   1                   2                   3
     0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                         Common Header                         |
-   |                               .                               |
-   |                               .                               |
-   |                               .                               |
+   |                             Offset                            |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
    |                         Message Length                        |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
@@ -1770,11 +1762,9 @@ TCP hijacking will also be eliminated.</em><a href="#section-3-9" class="pilcrow
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
    |        Ack Server Port        |         Cutoff Version        |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |    Retrans    |                    Reserved                   |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                             Offset                            |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                         Message Data                          |
+   |    Retrans    |         Message Data                          |
+   +-+-+-+-+-+-+-+-+               .                               |
+   |                               .                               |
    |                               .                               |
    |                               .                               |
    |                               .                               |
@@ -1782,74 +1772,67 @@ TCP hijacking will also be eliminated.</em><a href="#section-3-9" class="pilcrow
 </pre>
 </div>
 <figcaption><a href="#figure-2" class="selfRef">Figure 2</a>:
-<a href="#name-format-of-data-packets" class="selfRef">Format of DATA packets</a>
+<a href="#name-type-specific-fields-of-dat" class="selfRef">Type-specific fields of DATA packets</a>
           </figcaption></figure>
 </div>
-<p id="section-3.1-3">A data packet contains part or all of the payload for a message.
-It <span class="bcp14">MUST</span> start with a common header whose <code>Type</code> is <code>DATA</code> and whose <code>Rpcid</code>
-specifies the RPC that the data is associated with.
-If the <code>S</code> bit is set in the common header then this
-packet contains data for the response message of the RPC; otherwise it
-contains data for the request.
-The following fields follow the common header:<a href="#section-3.1-3" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-3.1-4">
-          <dt id="section-3.1-4.1"><strong>Message Length:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.1-4.2">
-            <p id="section-3.1-4.2.1">The total length of the message in bytes. This <span class="bcp14">MUST</span> be the same in
-every data packet for the message.<a href="#section-3.1-4.2.1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-3.1-3">
+          <dt id="section-3.1-3.1"><strong>Offset:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.1-3.2">
+            <p id="section-3.1-3.2.1">Offset within the message of the first byte of data contained in
+this packet.<a href="#section-3.1-3.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.1-4.3"><strong>Incoming:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.1-4.4">
-            <p id="section-3.1-4.4.1">The total number of initial bytes of the message that the sender
+<dt id="section-3.1-3.3"><strong>Message Length:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.1-3.4">
+            <p id="section-3.1-3.4.1">The total length of the message in bytes. This <span class="bcp14">MUST</span> be the same in
+every data packet for the message.<a href="#section-3.1-3.4.1" class="pilcrow">¶</a></p>
+</dd>
+          <dd class="break"></dd>
+<dt id="section-3.1-3.5"><strong>Incoming:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.1-3.6">
+            <p id="section-3.1-3.6.1">The total number of initial bytes of the message that the sender
 will transmit without receiving additional grants. Includes unscheduled
 bytes, granted bytes, plus any additional bytes the sender transmits
-unilaterally (e.g. to round up to a full GSO packet).<a href="#section-3.1-4.4.1" class="pilcrow">¶</a></p>
+unilaterally (e.g. to round up to a full GSO packet).<a href="#section-3.1-3.6.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.1-4.5"><strong>Ack Rpcid:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.1-4.6">
-            <p id="section-3.1-4.6.1">Identifies another RPC for which the sender is client and the receiver is
+<dt id="section-3.1-3.7"><strong>Ack Rpcid:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.1-3.8">
+            <p id="section-3.1-3.8.1">Identifies another RPC for which the sender is client and the receiver is
 server, whose response message has been fully received by the client.
 Indicates that the server can safely reclaim any state for that RPC.
 A value of 0 indicates that no RPC is being acknowledged.
-See <a href="#secAcks" class="auto internal xref">Section 7</a> below for details on acknowledgments.<a href="#section-3.1-4.6.1" class="pilcrow">¶</a></p>
+See <a href="#secAcks" class="auto internal xref">Section 7</a> below for details on acknowledgments.<a href="#section-3.1-3.8.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.1-4.7"><strong>Ack Server Port:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.1-4.8">
-            <p id="section-3.1-4.8.1">The port number (on the server) to which <code>Ack Rpcid</code> was sent.<a href="#section-3.1-4.8.1" class="pilcrow">¶</a></p>
+<dt id="section-3.1-3.9"><strong>Ack Server Port:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.1-3.10">
+            <p id="section-3.1-3.10.1">The port number (on the server) to which <code>Ack Rpcid</code> was sent.<a href="#section-3.1-3.10.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.1-4.9"><strong>Cutoff Version:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.1-4.10">
-            <p id="section-3.1-4.10.1">The version number for the priority cutoffs currently used
-on the sender for this receiver. See <a href="#secUnsched" class="auto internal xref">Section 5.2</a> below for details.<a href="#section-3.1-4.10.1" class="pilcrow">¶</a></p>
+<dt id="section-3.1-3.11"><strong>Cutoff Version:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.1-3.12">
+            <p id="section-3.1-3.12.1">The version number for the priority cutoffs currently used
+on the sender for this receiver. See <a href="#secUnsched" class="auto internal xref">Section 5.2</a> below for details.<a href="#section-3.1-3.12.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.1-4.11"><strong>Retrans:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.1-4.12">
-            <p id="section-3.1-4.12.1">If this byte is nonzero it means the packet was sent in response
-to a <code>RESEND</code> packet.<a href="#section-3.1-4.12.1" class="pilcrow">¶</a></p>
+<dt id="section-3.1-3.13"><strong>Retrans:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.1-3.14">
+            <p id="section-3.1-3.14.1">If this byte is nonzero it means the packet was sent in response
+to a <code>RESEND</code> packet.<a href="#section-3.1-3.14.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.1-4.13"><strong>Offset:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.1-4.14">
-            <p id="section-3.1-4.14.1">Offset within the message of the first byte of data contained in
-this packet.<a href="#section-3.1-4.14.1" class="pilcrow">¶</a></p>
-</dd>
-          <dd class="break"></dd>
-<dt id="section-3.1-4.15"><strong>Message Data:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.1-4.16">
-            <p id="section-3.1-4.16.1">Partial or complete contents of the message. The amount of data
-is determined by the length of the packet. This field is <span class="bcp14">OPTIONAL</span>.<a href="#section-3.1-4.16.1" class="pilcrow">¶</a></p>
+<dt id="section-3.1-3.15"><strong>Message Data:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.1-3.16">
+            <p id="section-3.1-3.16.1">Partial or complete contents of the message. The amount of data
+is determined by the length of the packet. This field is <span class="bcp14">OPTIONAL</span>.<a href="#section-3.1-3.16.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-3.1-5">In the simplest case, an RPC requires two <code>DATA</code> packets. The first one
+<p id="section-3.1-4">In the simplest case, an RPC requires two <code>DATA</code> packets. The first one
 contains the entire request; it is transmitted from client to server and
 has an <code>S</code> bit of zero and a zero <code>Offset</code>. The second packet is transmitted
-from server to client; it has an <code>S</code> bit of one, and a zero <code>Offset</code>.<a href="#section-3.1-5" class="pilcrow">¶</a></p>
+from server to client; it has an <code>S</code> bit of one, and a zero <code>Offset</code>.<a href="#section-3.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="secGrantPkt">
@@ -1858,19 +1841,15 @@ from server to client; it has an <code>S</code> bit of one, and a zero <code>Off
 <a href="#section-3.2" class="section-number selfRef">3.2. </a><a href="#name-grant-packets" class="section-name selfRef">GRANT packets</a>
         </h3>
 <p id="section-3.2-1"><code>GRANT</code> packets are used to manage network queue lengths when multiple
-senders attempt to send messages to the same destination. The structure of
-a grant packet is specified by <a href="#grantPkt" class="auto internal xref">Figure 3</a> below:<a href="#section-3.2-1" class="pilcrow">¶</a></p>
-<span id="name-format-of-grant-packets"></span><div id="grantPkt">
+senders attempt to send messages to the same destination. A <code>GRANT</code> packet
+consists of a common header followed by the fields shown in <a href="#grantPkt" class="auto internal xref">Figure 3</a>
+and described below.<a href="#section-3.2-1" class="pilcrow">¶</a></p>
+<span id="name-type-specific-fields-of-gra"></span><div id="grantPkt">
 <figure id="figure-3">
           <div class="alignLeft art-text artwork" id="section-3.2-2.1">
 <pre>
     0                   1                   2                   3
     0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                         Common Header                         |
-   |                               .                               |
-   |                               .                               |
-   |                               .                               |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
    |                             Offset                            |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
@@ -1879,22 +1858,21 @@ a grant packet is specified by <a href="#grantPkt" class="auto internal xref">Fi
 </pre>
 </div>
 <figcaption><a href="#figure-3" class="selfRef">Figure 3</a>:
-<a href="#name-format-of-grant-packets" class="selfRef">Format of GRANT packets</a>
+<a href="#name-type-specific-fields-of-gra" class="selfRef">Type-specific fields of GRANT packets</a>
           </figcaption></figure>
 </div>
-<p id="section-3.2-3">A <code>GRANT</code> packet contains a common header followed by the following fields:<a href="#section-3.2-3" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-3.2-4">
-          <dt id="section-3.2-4.1"><strong>Offset:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.2-4.2">
-            <p id="section-3.2-4.2.1">The recipient of the <code>GRANT</code> packet is now entitled to transmit all of the
+<span class="break"></span><dl class="dlParallel" id="section-3.2-3">
+          <dt id="section-3.2-3.1"><strong>Offset:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.2-3.2">
+            <p id="section-3.2-3.2.1">The recipient of the <code>GRANT</code> packet is now entitled to transmit all of the
 data in the message given by the <code>Rpcid</code> common header field up to (but not
-including) this offset.<a href="#section-3.2-4.2.1" class="pilcrow">¶</a></p>
+including) this offset.<a href="#section-3.2-3.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.2-4.3"><strong>Priority:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.2-4.4">
-            <p id="section-3.2-4.4.1">The recipient should use the value of this field as the priority in all
-future <code>DATA</code> packets transmitted for this message.<a href="#section-3.2-4.4.1" class="pilcrow">¶</a></p>
+<dt id="section-3.2-3.3"><strong>Priority:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.2-3.4">
+            <p id="section-3.2-3.4.1">The recipient should use the value of this field as the priority in all
+future <code>DATA</code> packets transmitted for this message.<a href="#section-3.2-3.4.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -1906,19 +1884,15 @@ future <code>DATA</code> packets transmitted for this message.<a href="#section-
 <a href="#section-3.3" class="section-number selfRef">3.3. </a><a href="#name-resend-packets" class="section-name selfRef">RESEND packets</a>
         </h3>
 <p id="section-3.3-1">A Homa endpoint sends <code>RESEND</code> packets when message data that it is expecting
-to receive is overdue and possibly lost. The structure of a <code>RESEND</code> packet is
-specified by <a href="#resendPkt" class="auto internal xref">Figure 4</a> below:<a href="#section-3.3-1" class="pilcrow">¶</a></p>
-<span id="name-format-of-resend-packets"></span><div id="resendPkt">
+to receive is overdue and possibly lost.
+A <code>RESEND</code> packet consists of a common header followed by the fields
+shown in <a href="#resendPkt" class="auto internal xref">Figure 4</a> and described below.<a href="#section-3.3-1" class="pilcrow">¶</a></p>
+<span id="name-type-specific-fields-of-res"></span><div id="resendPkt">
 <figure id="figure-4">
           <div class="alignLeft art-text artwork" id="section-3.3-2.1">
 <pre>
     0                   1                   2                   3
     0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                         Common Header                         |
-   |                               .                               |
-   |                               .                               |
-   |                               .                               |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
    |                             Offset                            |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
@@ -1929,27 +1903,26 @@ specified by <a href="#resendPkt" class="auto internal xref">Figure 4</a> below:
 </pre>
 </div>
 <figcaption><a href="#figure-4" class="selfRef">Figure 4</a>:
-<a href="#name-format-of-resend-packets" class="selfRef">Format of RESEND packets</a>
+<a href="#name-type-specific-fields-of-res" class="selfRef">Type-specific fields of RESEND packets</a>
           </figcaption></figure>
 </div>
-<p id="section-3.3-3">A <code>RESEND</code> packet contains a common header followed by the following fields:<a href="#section-3.3-3" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-3.3-4">
-          <dt id="section-3.3-4.1"><strong>Offset:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.3-4.2">
-            <p id="section-3.3-4.2.1">The offset within the message of the first byte of data to retransmit.<a href="#section-3.3-4.2.1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-3.3-3">
+          <dt id="section-3.3-3.1"><strong>Offset:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.3-3.2">
+            <p id="section-3.3-3.2.1">The offset within the message of the first byte of data to retransmit.<a href="#section-3.3-3.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.3-4.3"><strong>Length:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.3-4.4">
-            <p id="section-3.3-4.4.1">The number of bytes to retransmit. -1 means that the sender has not
+<dt id="section-3.3-3.3"><strong>Length:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.3-3.4">
+            <p id="section-3.3-3.4.1">The number of bytes to retransmit. -1 means that the sender has not
 received any data for the message, so the receiver should retransmit
-all data that it has previously transmitted.<a href="#section-3.3-4.4.1" class="pilcrow">¶</a></p>
+all data that it has previously transmitted.<a href="#section-3.3-3.4.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.3-4.5"><strong>Priority:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.3-4.6">
-            <p id="section-3.3-4.6.1">The priority to use for all packets retransmitted in response to
-this request.<a href="#section-3.3-4.6.1" class="pilcrow">¶</a></p>
+<dt id="section-3.3-3.5"><strong>Priority:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.3-3.6">
+            <p id="section-3.3-3.6.1">The priority to use for all packets retransmitted in response to
+this request.<a href="#section-3.3-3.6.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -1964,6 +1937,13 @@ this request.<a href="#section-3.3-4.6.1" class="pilcrow">¶</a></p>
 <code>RESEND</code> packet with an Rpcid that is unknown to it (i.e. the endpoint
 has no outbound message for that Rpcid). An <code>RPC_UNKNOWN</code> packet consists of
 a common header with no additional information.<a href="#section-3.4-1" class="pilcrow">¶</a></p>
+<p id="section-3.4-2">When a client receives an <code>RPC_UNKNOWN</code> packet for an RPC whose request
+it is still transmitting, it means the server has no record of the RPC
+(e.g., all of the request's <code>DATA</code> packets were lost), so the client
+<span class="bcp14">MUST</span> retransmit all of the request data that it has previously sent.
+When a server receives an <code>RPC_UNKNOWN</code> packet, it means the client no
+longer has any record of the RPC (e.g., the client aborted it), so the
+server <span class="bcp14">SHOULD</span> discard its state for the RPC.<a href="#section-3.4-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="secBusyPkt">
@@ -2003,19 +1983,15 @@ in order to prioritize other messages; if it doesn't send occasional
         </h3>
 <p id="section-3.6-1">Packets with type <code>CUTOFFS</code> specify how the recipient should
 assign priorities for unscheduled packets in the future
-(see <a href="#secUnsched" class="auto internal xref">Section 5.2</a> for details). The structure of
-a <code>CUTOFFS</code> packet is specified by <a href="#cutoffsPkt" class="auto internal xref">Figure 5</a> below:<a href="#section-3.6-1" class="pilcrow">¶</a></p>
-<span id="name-format-of-cutoffs-packets"></span><div id="cutoffsPkt">
+(see <a href="#secUnsched" class="auto internal xref">Section 5.2</a> for details).
+A <code>CUTOFFS</code> packet consists of a common header followed by the fields
+shown in <a href="#cutoffsPkt" class="auto internal xref">Figure 5</a> and described below.<a href="#section-3.6-1" class="pilcrow">¶</a></p>
+<span id="name-type-specific-fields-of-cut"></span><div id="cutoffsPkt">
 <figure id="figure-5">
           <div class="alignLeft art-text artwork" id="section-3.6-2.1">
 <pre>
     0                   1                   2                   3
     0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                         Common Header                         |
-   |                               .                               |
-   |                               .                               |
-   |                               .                               |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
    |                           Cutoffs[0]                          |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
@@ -2030,27 +2006,26 @@ a <code>CUTOFFS</code> packet is specified by <a href="#cutoffsPkt" class="auto 
 </pre>
 </div>
 <figcaption><a href="#figure-5" class="selfRef">Figure 5</a>:
-<a href="#name-format-of-cutoffs-packets" class="selfRef">Format of CUTOFFS packets</a>
+<a href="#name-type-specific-fields-of-cut" class="selfRef">Type-specific fields of CUTOFFS packets</a>
           </figcaption></figure>
 </div>
-<p id="section-3.6-3">A <code>CUTOFFS</code> packet contains a common header followed by the following fields:<a href="#section-3.6-3" class="pilcrow">¶</a></p>
-<span class="break"></span><dl class="dlParallel" id="section-3.6-4">
-          <dt id="section-3.6-4.1"><strong>Cutoffs:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.6-4.2">
-            <p id="section-3.6-4.2.1">An array of 8 monotonically nonincreasing 32-bit values. The priority for an
+<span class="break"></span><dl class="dlParallel" id="section-3.6-3">
+          <dt id="section-3.6-3.1"><strong>Cutoffs:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.6-3.2">
+            <p id="section-3.6-3.2.1">An array of 8 monotonically nonincreasing 32-bit values. The priority for an
 unscheduled <code>DATA</code> packet sent from the <code>CUTOFFS</code> recipient to its sender
 <span class="bcp14">MUST</span> be the largest <code>i</code> such that <code>Cutoffs[i]</code> is greater than or
 equal to the length
 of the packet's message. Entry 0 in <code>Cutoffs</code> must be greater than or
-equal to the largest allowable message length.<a href="#section-3.6-4.2.1" class="pilcrow">¶</a></p>
+equal to the largest allowable message length.<a href="#section-3.6-3.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.6-4.3"><strong>Cutoff Version:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.6-4.4">
-            <p id="section-3.6-4.4.1">Identfies this particular choice of cutoffs; the <code>CUTOFFS</code> recipient
+<dt id="section-3.6-3.3"><strong>Cutoff Version:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.6-3.4">
+            <p id="section-3.6-3.4.1">Identifies this particular choice of cutoffs; the <code>CUTOFFS</code> recipient
 <span class="bcp14">MUST</span> include this value as the <code>Cutoff Version</code> in all
 future <code>DATA</code> packets sent to the <code>CUTOFFS</code> sender (this allows the sender to
-detect when cutoffs need to be updated).<a href="#section-3.6-4.4.1" class="pilcrow">¶</a></p>
+detect when cutoffs need to be updated).<a href="#section-3.6-3.4.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
@@ -2081,76 +2056,96 @@ no additional information.<a href="#section-3.7-2" class="pilcrow">¶</a></p>
         </h3>
 <p id="section-3.8-1">An <code>ACK</code> packet is sent from a client to a server.  It acknowledges that
 the server can safely reclaim state for one or more RPCs.
-The structure of an <code>ACK</code> packet is specified by <a href="#ackPkt" class="auto internal xref">Figure 6</a> below:<a href="#section-3.8-1" class="pilcrow">¶</a></p>
-<span id="name-format-of-ack-packets"></span><div id="ackPkt">
+An <code>ACK</code> packet consists of a common header followed by the fields
+shown in <a href="#ackPkt" class="auto internal xref">Figure 6</a> and described below.<a href="#section-3.8-1" class="pilcrow">¶</a></p>
+<span id="name-type-specific-fields-of-ack"></span><div id="ackPkt">
 <figure id="figure-6">
           <div class="alignLeft art-text artwork" id="section-3.8-2.1">
 <pre>
     0                   1                   2                   3
     0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                         Common Header                         |
-   |                               .                               |
-   |                               .                               |
-   |                               .                               |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
    |            Num_Acks           |
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                           Ack Rpcid (high)                    |
+   .                                                               .
+   .        Ack Entries (5 entries, 10 bytes each, unpadded)       .
+   .                                                               .
    +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                           Ack Rpcid (low)                     |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |          Server Port          |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                             Rpcid (high)                      |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |                             Rpcid (low)                       |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   |          Server Port          |
-   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-   . . .
 </pre>
 </div>
 <figcaption><a href="#figure-6" class="selfRef">Figure 6</a>:
-<a href="#name-format-of-ack-packets" class="selfRef">Format of ACK packets</a>
+<a href="#name-type-specific-fields-of-ack" class="selfRef">Type-specific fields of ACK packets</a>
           </figcaption></figure>
 </div>
 <p id="section-3.8-3">An <code>ACK</code> packet can acknowledge multiple RPCs. First, it acknowledges the
-RPC identified by the <code>Rpcid</code> and <code>Server Port</code> fields of the common header.
-It also acknowleldges additional RPCs specified with information following
-the common header:<a href="#section-3.8-3" class="pilcrow">¶</a></p>
+RPC identified by the <code>Rpcid</code> and <code>Destination Port</code> fields of the common
+header (the <code>Destination Port</code> is the server's port for the RPC).
+It also acknowledges additional RPCs specified by the fields below.<a href="#section-3.8-3" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-3.8-4">
           <dt id="section-3.8-4.1"><strong>Num_Acks:</strong></dt>
           <dd style="margin-left: 1.5em" id="section-3.8-4.2">
-            <p id="section-3.8-4.2.1">Indicates how many additional acknowledgments follow after this field.<a href="#section-3.8-4.2.1" class="pilcrow">¶</a></p>
+            <p id="section-3.8-4.2.1">The number of valid entries in the array of acknowledgments that
+follows this field. Must be no greater than 5.<a href="#section-3.8-4.2.1" class="pilcrow">¶</a></p>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.8-4.3"><strong>Ack Rpcid:</strong></dt>
+<dt id="section-3.8-4.3"><strong>Ack Entries:</strong></dt>
           <dd style="margin-left: 1.5em" id="section-3.8-4.4">
-            <p id="section-3.8-4.4.1">Identifies an RPC with the following properties:<a href="#section-3.8-4.4.1" class="pilcrow">¶</a></p>
+            <p id="section-3.8-4.4.1">An array of 5 ack entries, which immediately follows <code>Num_Acks</code> with no
+padding. The array always contains 5 entries, regardless of the value of
+<code>Num_Acks</code>, so an <code>ACK</code> packet is always 65 bytes long. Receivers <span class="bcp14">MUST</span>
+ignore entries beyond <code>Num_Acks</code>.<a href="#section-3.8-4.4.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+</dl>
+<p id="section-3.8-5">Each ack entry is 10 bytes long, with the format given in <a href="#ackEntry" class="auto internal xref">Figure 7</a>
+(bit positions are relative to the start of the entry):<a href="#section-3.8-5" class="pilcrow">¶</a></p>
+<span id="name-format-of-an-ack-entry"></span><div id="ackEntry">
+<figure id="figure-7">
+          <div class="alignLeft art-text artwork" id="section-3.8-6.1">
+<pre>
+    0                   1                   2                   3
+    0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
+   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+   |                        Ack Rpcid (high)                       |
+   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+   |                        Ack Rpcid (low)                        |
+   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+   |          Server Port          |
+   +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+</pre>
+</div>
+<figcaption><a href="#figure-7" class="selfRef">Figure 7</a>:
+<a href="#name-format-of-an-ack-entry" class="selfRef">Format of an ack entry</a>
+          </figcaption></figure>
+</div>
+<p id="section-3.8-7">The fields of each entry are as follows:<a href="#section-3.8-7" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-3.8-8">
+          <dt id="section-3.8-8.1"><strong>Ack Rpcid:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.8-8.2">
+            <p id="section-3.8-8.2.1">Identifies an RPC with the following properties:<a href="#section-3.8-8.2.1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-3.8-4.4.2.1">
-                <p id="section-3.8-4.4.2.1.1">The source of the <code>ACK</code> packet was the client for the RPC and the
-  target of the <code>ACK</code> packet was its server.<a href="#section-3.8-4.4.2.1.1" class="pilcrow">¶</a></p>
+<li class="normal" id="section-3.8-8.2.2.1">
+                <p id="section-3.8-8.2.2.1.1">The source of the <code>ACK</code> packet was the client for the RPC and the
+  target of the <code>ACK</code> packet was its server.<a href="#section-3.8-8.2.2.1.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-3.8-4.4.2.2">
-                <p id="section-3.8-4.4.2.2.1">The RPC's response message has been fully received by the client.<a href="#section-3.8-4.4.2.2.1" class="pilcrow">¶</a></p>
+              <li class="normal" id="section-3.8-8.2.2.2">
+                <p id="section-3.8-8.2.2.2.1">The RPC's response message has been fully received by the client.<a href="#section-3.8-8.2.2.2.1" class="pilcrow">¶</a></p>
 </li>
-              <li class="normal" id="section-3.8-4.4.2.3">
-                <p id="section-3.8-4.4.2.3.1">Or, the <code>Ack Rpcid</code> was received in a <code>NEED_ACK</code> message but was unknown
-  to the client.<a href="#section-3.8-4.4.2.3.1" class="pilcrow">¶</a></p>
+              <li class="normal" id="section-3.8-8.2.2.3">
+                <p id="section-3.8-8.2.2.3.1">Or, the <code>Ack Rpcid</code> was received in a <code>NEED_ACK</code> message but was unknown
+  to the client.<a href="#section-3.8-8.2.2.3.1" class="pilcrow">¶</a></p>
 </li>
             </ul>
 </dd>
           <dd class="break"></dd>
-<dt id="section-3.8-4.5"><strong>Ack Server Port:</strong></dt>
-          <dd style="margin-left: 1.5em" id="section-3.8-4.6">
-            <p id="section-3.8-4.6.1">The server port associated with <code>Ack Rpcid</code>.<a href="#section-3.8-4.6.1" class="pilcrow">¶</a></p>
+<dt id="section-3.8-8.3"><strong>Server Port:</strong></dt>
+          <dd style="margin-left: 1.5em" id="section-3.8-8.4">
+            <p id="section-3.8-8.4.1">The server port associated with <code>Ack Rpcid</code>.<a href="#section-3.8-8.4.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 </dl>
-<p id="section-3.8-5"><em>It does not appear that Acks need to include a `Server Port. This field
-should probably be eliminated.</em><a href="#section-3.8-5" class="pilcrow">¶</a></p>
+<p id="section-3.8-9"><em>It does not appear that acks need to include a <code>Server Port</code>. This field
+should probably be eliminated (in both <code>ACK</code> and <code>DATA</code> packets).</em><a href="#section-3.8-9" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2299,7 +2294,7 @@ lower priority.<a href="#section-4.3-1" class="pilcrow">¶</a></p>
 to grant to multiple messages from the same endpoint. This is because
 it is becoming increasingly difficult for a single message to consume
 all of the outbound bandwidth of a network link. For example, the
-bandwidth for copying data from user space into nework packets
+bandwidth for copying data from user space into network packets
 has been measured at 30-40 Gbps on some machines; this is inadequate
 to support a 100 Gbps link. When this occurs, it may make sense to
 grant to multiple messages from the same endpoint in order to ensure
@@ -2384,7 +2379,7 @@ advance. It does this by analyzing recent incoming traffic and
 assigning unscheduled priorities based on message length (shorter messages
 receive higher priorities). A collection of "cutoffs" identifies the
 message lengths that separate different priority
-levels. Each receiver communicates its cutoffs to senders using <code>CUTOFF</code>
+levels. Each receiver communicates its cutoffs to senders using <code>CUTOFFS</code>
 packets. Senders retain information about the cutoffs for each
 endpoint that they communicate with, and use that information to choose
 priorities for unscheduled packets.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
@@ -2503,7 +2498,7 @@ message within an expected time then it <span class="bcp14">MUST</span> issue <c
 for the missing part(s) of the response. The client <span class="bcp14">MUST</span> issue
 <code>RESEND</code>s for the response even if the request message has not been
 fully transmitted, for reasons given in the next paragraph.<a href="#section-6.1-1" class="pilcrow">¶</a></p>
-<p id="section-6.1-2">Servers <span class="bcp14">MUST</span> issues <code>RESEND</code>s for missing parts of the request message;
+<p id="section-6.1-2">Servers <span class="bcp14">MUST</span> issue <code>RESEND</code>s for missing parts of the request message;
 these <span class="bcp14">MAY</span>
 be triggered in either of two ways. First, the server <span class="bcp14">MAY</span> set its own timers
 to track progress on request messages and then issue <code>RESEND</code>s if
@@ -2514,7 +2509,7 @@ cannot issue <code>RESEND</code>s. However, the client will eventually
 send a <code>RESEND</code> for the response. If a <code>RESEND</code> arrives at a server
 for an unknown RPC, then the server <span class="bcp14">MUST</span> issue an <code>RPC_UNKNOWN</code> packet.
 On receipt of the <code>RPC_UNKNOWN</code>, the client retransmits everything
-it has previsouly sent. A server <span class="bcp14">MAY</span> choose not to set its own
+it has previously sent. A server <span class="bcp14">MAY</span> choose not to set its own
 timers and to rely entirely on <code>RESEND</code> requests sent by clients.<a href="#section-6.1-2" class="pilcrow">¶</a></p>
 <p id="section-6.1-3">Choosing the <em>resend interval</em> (how long to wait for expected data before
 issuing <code>RESEND</code>s) involves a tradeoff among several considerations:<a href="#section-6.1-3" class="pilcrow">¶</a></p>
@@ -2577,8 +2572,9 @@ retransmitted DATA packet).<a href="#section-6.3-2.1.1" class="pilcrow">¶</a></
 </li>
           <li class="normal" id="section-6.3-2.2">
             <p id="section-6.3-2.2.1">The endpoint receiving the <code>RESEND</code> <span class="bcp14">MAY</span> respond with <code>RPC_UNKNOWN</code>. This
-happens if the receiver of the <code>RESEND</code> is the server for the RPC but it has
-not yet received any <code>DATA</code> packets for the request.<a href="#section-6.3-2.2.1" class="pilcrow">¶</a></p>
+happens if the receiver of the <code>RESEND</code> has no record of the RPC: either
+it is the server for the RPC and has not yet received any <code>DATA</code> packets
+for the request, or it is the client and the RPC no longer exists.<a href="#section-6.3-2.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-6.3-2.3">
             <p id="section-6.3-2.3.1">The endpoint receiving the <code>RESEND</code> <span class="bcp14">MAY</span> respond with a <code>BUSY</code> packet. This
@@ -2591,6 +2587,13 @@ the <code>RESEND</code> has chosen not to transmit the "missing" data (e.g., it 
 using all of its uplink bandwidth for higher priority transmissions).<a href="#section-6.3-2.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
+<p id="section-6.3-3"><code>GRANT</code> packets can also be lost. A receiver expects all granted data to
+arrive, even if the sender may not have received the grant, so it will
+eventually issue a <code>RESEND</code> for granted data that has not arrived. If an
+endpoint receives a <code>RESEND</code> for data beyond the range it has been
+granted, it <span class="bcp14">MUST</span> assume that a <code>GRANT</code> packet was lost and treat the
+<code>RESEND</code> as a grant for the requested range, in addition to responding
+to the <code>RESEND</code> as described above.<a href="#section-6.3-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="timeouts">
@@ -2601,17 +2604,27 @@ using all of its uplink bandwidth for higher priority transmissions).<a href="#s
 <p id="section-6.4-1">If an endpoint issues multiple <code>RESEND</code> packets for an RPC and receives no
 response from the peer endpoint, the peer is considered to have failed.
 When this happens, all RPCs involving that endpoint <span class="bcp14">SHOULD</span> be aborted.<a href="#section-6.4-1" class="pilcrow">¶</a></p>
-<p id="section-6.4-2">An endpoint <span class="bcp14">SHOULD NOT</span> delete per-peer state for a timed-out endpoint,
+<p id="section-6.4-2">An endpoint that has transmitted all of the granted bytes of an outgoing
+message and is waiting for more grants does not issue <code>RESEND</code>s for that
+message, so it needs a different way to detect peer failures. A server
+in this situation <span class="bcp14">SHOULD</span> discard its state for the RPC if no packets
+arrive from the client for the RPC during an extended period. To prevent
+this, a client that is withholding grants for a response <span class="bcp14">MUST</span> send
+occasional <code>BUSY</code> packets to the server (see <a href="#secBusyPkt" class="auto internal xref">Section 3.5</a>). A client
+waiting for grants for a request needs no special mechanism: it issues
+<code>RESEND</code>s for the response, to which the server responds with <code>BUSY</code>
+packets.<a href="#section-6.4-2" class="pilcrow">¶</a></p>
+<p id="section-6.4-3">An endpoint <span class="bcp14">SHOULD NOT</span> delete per-peer state for a timed-out endpoint,
 such as unscheduled priority cutoffs. This is because the peer might
 not have actually crashed. It is possible that the timeout occurred
 because of a disruption in communication, but the peer is still alive
-and will eventually resume communication.<a href="#section-6.4-2" class="pilcrow">¶</a></p>
-<p id="section-6.4-3">An endpoint <span class="bcp14">SHOULD NOT</span> timeout a peer until multiple <code>RESEND</code> packets
+and will eventually resume communication.<a href="#section-6.4-3" class="pilcrow">¶</a></p>
+<p id="section-6.4-4">An endpoint <span class="bcp14">SHOULD NOT</span> timeout a peer until multiple <code>RESEND</code> packets
 have been issued with no response. This is because any given <code>RESEND</code>
 packet could potentially be lost. Timeouts are expected to be infrequent
 and the consequences of a timeout are relatively severe, so it is
 better to wait long enough to be certain that the peer has
-crashed or is unreachable.<a href="#section-6.4-3" class="pilcrow">¶</a></p>
+crashed or is unreachable.<a href="#section-6.4-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -2830,7 +2843,7 @@ This increases the likelihood that switch buffers will overflow.<a href="#sectio
         </h3>
 <p id="section-9.1-1">The most common location for buffer buildup is at the edge downlinks from
 TORs to hosts. Queuing is caused by incast,
-where multiple senders transmit simltaneously to the same receiver.
+where multiple senders transmit simultaneously to the same receiver.
 Assuming all links have the same bandwidth, there is no way for the
 receiver's downlink to transmit packets as fast as they arrive
 at the TOR.<a href="#section-9.1-1" class="pilcrow">¶</a></p>
@@ -2866,7 +2879,7 @@ the fabric.<a href="#section-9.1-5" class="pilcrow">¶</a></p>
         <h3 id="name-configuring-the-network">
 <a href="#section-9.2" class="section-number selfRef">9.2. </a><a href="#name-configuring-the-network" class="section-name selfRef">Configuring the network</a>
         </h3>
-<p id="section-9.2-1">Network switches <span class="bcp14">SHOULD</span> configured in 2 ways to reduce the likelihood of
+<p id="section-9.2-1">Network switches <span class="bcp14">SHOULD</span> be configured in 2 ways to reduce the likelihood of
 buffer overflows for Homa:<a href="#section-9.2-1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-9.2-2.1">
@@ -2909,7 +2922,7 @@ in two ways to reduce its buffer utilization.<a href="#section-9.3-1" class="pil
 Ideally, the amount of unscheduled data should equal the BDP:
 this allows messages to be transmitted at full network bandwidth
 when the network is underloaded. Reducing the amount of unscheduled data
-will introduce a smalll delay for messages that require grants
+will introduce a small delay for messages that require grants
 (e.g., if the unscheduled data limit is reduced to 0.6 BDP, then
 messages needing grants will incur an extra delay of 0.4 RTT)
 but it will also reduce buffer usage during incast of unscheduled
@@ -2947,14 +2960,56 @@ than the impact of frequent packet drops.<a href="#section-9.3-2.2.1" class="pil
       </h2>
 <p id="section-11-1">This area is currently almost completely unaddressed in Homa. We would
 welcome help identifying potential threats and other security issues.<a href="#section-11-1" class="pilcrow">¶</a></p>
+<p id="section-11-2">Homa relies on UDP encapsulation, which provides no authentication or
+confidentiality. Any host that can send UDP packets to a Homa endpoint
+can inject Homa packets, so Homa is intended for use only within
+datacenter networks where such access is controlled. Because Homa
+uses a fixed UDP destination port, firewalls and other network devices
+can easily identify and filter Homa traffic (e.g., to keep it from
+entering or leaving the datacenter).<a href="#section-11-2" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="iana-considerations">
+<div id="secIana">
 <section id="section-12">
       <h2 id="name-iana-considerations">
 <a href="#section-12" class="section-number selfRef">12. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
       </h2>
-<p id="section-12-1">IANA has assigned IP protocol number 146 for Homa.<a href="#section-12-1" class="pilcrow">¶</a></p>
+<p id="section-12-1">IANA is requested to assign a UDP port number for Homa from the User
+Ports range of the "Service Name and Transport Protocol Port Number
+Registry" <span>[<a href="#RFC6335" class="cite xref">RFC6335</a>]</span>, with the following registration:<a href="#section-12-1" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-12-2">
+        <dt id="section-12-2.1">Service Name:</dt>
+        <dd style="margin-left: 1.5em" id="section-12-2.2">
+          <p id="section-12-2.2.1">homa<a href="#section-12-2.2.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-12-2.3">Transport Protocol:</dt>
+        <dd style="margin-left: 1.5em" id="section-12-2.4">
+          <p id="section-12-2.4.1">udp<a href="#section-12-2.4.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-12-2.5">Assignee:</dt>
+        <dd style="margin-left: 1.5em" id="section-12-2.6">
+          <p id="section-12-2.6.1">IESG <a href="mailto:iesg@ietf.org">iesg@ietf.org</a><a href="#section-12-2.6.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-12-2.7">Contact:</dt>
+        <dd style="margin-left: 1.5em" id="section-12-2.8">
+          <p id="section-12-2.8.1">IETF Chair <a href="mailto:chair@ietf.org">chair@ietf.org</a><a href="#section-12-2.8.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-12-2.9">Description:</dt>
+        <dd style="margin-left: 1.5em" id="section-12-2.10">
+          <p id="section-12-2.10.1">Homa transport protocol<a href="#section-12-2.10.1" class="pilcrow">¶</a></p>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-12-2.11">Reference:</dt>
+        <dd style="margin-left: 1.5em" id="section-12-2.12">
+          <p id="section-12-2.12.1">This document<a href="#section-12-2.12.1" class="pilcrow">¶</a></p>
+</dd>
+      <dd class="break"></dd>
+</dl>
+<p id="section-12-3">Homa uses this port as the UDP destination port in all Homa packets.<a href="#section-12-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="questions-and-unresolved-issues">
@@ -2999,19 +3054,12 @@ This information might be useful to people writing new implementations.<a href="
         </h3>
 <ul class="normal">
 <li class="normal" id="section-13.2-1.1">
-            <p id="section-13.2-1.1.1">Which packet-carriage method should this version specify: Homa directly
-using IP protocol number 146, or Homa over UDP? Could the choice also
-define packet demultiplexing, checksum handling, address-family behavior,
-and any required IANA actions? Once UDP encapsulation is complete,
-should all mention of TCP hijacking be removed?<a href="#section-13.2-1.1.1" class="pilcrow">¶</a></p>
+            <p id="section-13.2-1.1.1">What additional rules would independent implementers need for field
+encoding, the relationship between <code>Rpcid</code> and <code>S</code>, protocol versioning,
+malformed packets, and packet-size or path-MTU behavior?<a href="#section-13.2-1.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-13.2-1.2">
-            <p id="section-13.2-1.2.1">What additional rules would independent implementers need for field
-encoding, the relationship between <code>Rpcid</code> and <code>S</code>, protocol versioning,
-malformed packets, and packet-size, path-MTU, or fragmentation behavior?<a href="#section-13.2-1.2.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-13.2-1.3">
-            <p id="section-13.2-1.3.1">Specify constants, such as largest message length and number of priorities?<a href="#section-13.2-1.3.1" class="pilcrow">¶</a></p>
+            <p id="section-13.2-1.2.1">Specify constants, such as largest message length and number of priorities?<a href="#section-13.2-1.2.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
@@ -3067,8 +3115,10 @@ prevention, or network configuration?<a href="#section-13.5-1.1.1" class="pilcro
             <p id="section-13.5-1.2.1">How to determine the limit for unscheduled bytes? Include in CUTOFFS packets?<a href="#section-13.5-1.2.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-13.5-1.3">
-            <p id="section-13.5-1.3.1">Ideally, packet spraying should be used in the switching fabric. However,
-Homa should also be able to spray packets by varying one of the port fields.<a href="#section-13.5-1.3.1" class="pilcrow">¶</a></p>
+            <p id="section-13.5-1.3.1">Ideally, packet spraying should be used in the switching fabric. Where
+the fabric uses flow hashing instead, senders can approximate spraying
+by varying the UDP source port (similar to <span>[<a href="#RFC8086" class="cite xref">RFC8086</a>]</span>). Should this
+document recommend a particular policy for choosing source ports?<a href="#section-13.5-1.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
 </section>
@@ -3100,6 +3150,10 @@ details also be finalized before RFC publication?<a href="#section-13.6-1.1.1" c
 <a href="#section-14.1" class="section-number selfRef">14.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
         </h3>
 <dl class="references">
+<dt id="RFC768">[RFC768]</dt>
+        <dd>
+<span class="refAuthor">Postel, J.</span>, <span class="refTitle">"User Datagram Protocol"</span>, <span class="seriesInfo">STD 6</span>, <span class="seriesInfo">RFC 768</span>, <span class="seriesInfo">DOI 10.17487/RFC768</span>, <time datetime="1980-08" class="refDate">August 1980</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc768">https://www.rfc-editor.org/rfc/rfc768</a>&gt;</span>. </dd>
+<dd class="break"></dd>
 <dt id="RFC2119">[RFC2119]</dt>
         <dd>
 <span class="refAuthor">Bradner, S.</span>, <span class="refTitle">"Key words for use in RFCs to Indicate Requirement Levels"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 2119</span>, <span class="seriesInfo">DOI 10.17487/RFC2119</span>, <time datetime="1997-03" class="refDate">March 1997</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc2119">https://www.rfc-editor.org/rfc/rfc2119</a>&gt;</span>. </dd>
@@ -3136,6 +3190,22 @@ details also be finalized before RFC publication?<a href="#section-13.6-1.1.1" c
 <dt id="RFC791">[RFC791]</dt>
         <dd>
 <span class="refAuthor">Postel, J.</span>, <span class="refTitle">"Internet Protocol"</span>, <span class="seriesInfo">STD 5</span>, <span class="seriesInfo">RFC 791</span>, <span class="seriesInfo">DOI 10.17487/RFC791</span>, <time datetime="1981-09" class="refDate">September 1981</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc791">https://www.rfc-editor.org/rfc/rfc791</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC6335">[RFC6335]</dt>
+        <dd>
+<span class="refAuthor">Cotton, M.</span>, <span class="refAuthor">Eggert, L.</span>, <span class="refAuthor">Touch, J.</span>, <span class="refAuthor">Westerlund, M.</span>, and <span class="refAuthor">S. Cheshire</span>, <span class="refTitle">"Internet Assigned Numbers Authority (IANA) Procedures for the Management of the Service Name and Transport Protocol Port Number Registry"</span>, <span class="seriesInfo">BCP 165</span>, <span class="seriesInfo">RFC 6335</span>, <span class="seriesInfo">DOI 10.17487/RFC6335</span>, <time datetime="2011-08" class="refDate">August 2011</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6335">https://www.rfc-editor.org/rfc/rfc6335</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC6936">[RFC6936]</dt>
+        <dd>
+<span class="refAuthor">Fairhurst, G.</span> and <span class="refAuthor">M. Westerlund</span>, <span class="refTitle">"Applicability Statement for the Use of IPv6 UDP Datagrams with Zero Checksums"</span>, <span class="seriesInfo">RFC 6936</span>, <span class="seriesInfo">DOI 10.17487/RFC6936</span>, <time datetime="2013-04" class="refDate">April 2013</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6936">https://www.rfc-editor.org/rfc/rfc6936</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8085">[RFC8085]</dt>
+        <dd>
+<span class="refAuthor">Eggert, L.</span>, <span class="refAuthor">Fairhurst, G.</span>, and <span class="refAuthor">G. Shepherd</span>, <span class="refTitle">"UDP Usage Guidelines"</span>, <span class="seriesInfo">BCP 145</span>, <span class="seriesInfo">RFC 8085</span>, <span class="seriesInfo">DOI 10.17487/RFC8085</span>, <time datetime="2017-03" class="refDate">March 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8085">https://www.rfc-editor.org/rfc/rfc8085</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8086">[RFC8086]</dt>
+        <dd>
+<span class="refAuthor">Yong, L., Ed.</span>, <span class="refAuthor">Crabbe, E.</span>, <span class="refAuthor">Xu, X.</span>, and <span class="refAuthor">T. Herbert</span>, <span class="refTitle">"GRE-in-UDP Encapsulation"</span>, <span class="seriesInfo">RFC 8086</span>, <span class="seriesInfo">DOI 10.17487/RFC8086</span>, <time datetime="2017-03" class="refDate">March 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8086">https://www.rfc-editor.org/rfc/rfc8086</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="RFC8200">[RFC8200]</dt>
       <dd>
